@@ -23,8 +23,8 @@ docker compose -p aikv-1 -f databases/aikv/single/compose.yaml down
 ### 同机部署第 2 个单机 (`6380`, 数据 `/var/lib/aiops/aikv-single-2`)
 
 ```sh
-INSTANCE=2 PORT=6380 docker compose -p aikv-2 -f databases/aikv/single/compose.yaml up -d
-INSTANCE=2 PORT=6380 docker compose -p aikv-2 -f databases/aikv/single/compose.yaml down
+INSTANCE=2 PORT=6380 METRICS_PORT=9191 docker compose -p aikv-2 -f databases/aikv/single/compose.yaml up -d
+INSTANCE=2 PORT=6380 METRICS_PORT=9191 docker compose -p aikv-2 -f databases/aikv/single/compose.yaml down
 ```
 
 *(支持通过 `AIKV_IMAGE=...` 为两个单机指定不同镜像版本做对照.)*

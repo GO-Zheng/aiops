@@ -74,9 +74,12 @@
 
 `dashboards/` 目录提供统一的多 Tab OpenObserve 仪表盘模板:
 
-- `dashboards/aikv-overview.json` (**AiKv 监控总览**): 内置两个 Tab 页签, 按 `host_name` 与 `container_name` 动态筛选:
-  - **宿主机资源** (10 面板): CPU 利用率与分项拆解, 系统负载, 内存分布, 磁盘吞吐/IOPS/忙碌度, 文件系统用量, 网络吞吐与丢包;
-  - **容器与 cgroup** (8 面板): 容器 CPU 利用率, CPU Throttling 限流周期与耗时, 容器内存与 PageCache, 块设备 I/O 与网络速率.
+- `dashboards/aikv-overview.json` (**AiKv 监控总览**): 按排障动线内置 5 个 Tab 页签, 按 `host_name` 与 `container_name` 动态筛选:
+  - **总览与流量** (8 面板): 瞬时 OPS, 命令吞吐, 活跃连接, 网络带宽, Keyspace/Lua 命中率, 进程 RSS 与集群重定向;
+  - **命令与慢日志** (7 面板): 按命令 QPS/P99/P999/Max, 底层 `AiDb` `db_op` P99, 错误分类速率与最近慢日志明细表;
+  - **AiDb 存储引擎** (10 面板): 实时写放大 (总 WA & LSM WA), WAL/Flush/Compaction 带宽, 4 类 Write Stall, BlockCache/TableCache/Bloom 命中率, MemTable 与 CF 层级文件数;
+  - **容器与 cgroup** (8 面板): 容器 CPU 利用率, CPU Throttling 限流周期与耗时, 容器内存与 PageCache, 块设备 I/O 与网络速率;
+  - **宿主机资源** (10 面板): CPU 利用率与分项拆解, 系统负载, 内存分布, 磁盘吞吐/IOPS/忙碌度, 文件系统用量, 网络吞吐与丢包.
 
 可在 OpenObserve Web UI (`Dashboards` -> `Import`) 手动导入, 或在服务端宿主机通过 API 一键导入:
 

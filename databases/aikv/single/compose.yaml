@@ -14,4 +14,7 @@ services:
     volumes:
       - ${DATA_DIR:-/var/lib/aiops}/aikv-single-${INSTANCE:-1}:/var/lib/aikv
       - ./aikv.toml:/etc/aikv/aikv.toml:ro
-    command: ["--config", "/etc/aikv/aikv.toml", "--bind", "0.0.0.0:${PORT:-6379}"]
+    labels:
+      aiops.metrics.enable: "true"
+      aiops.metrics.port: "${METRICS_PORT:-9190}"
+    command: ["--config", "/etc/aikv/aikv.toml", "--bind", "0.0.0.0:${PORT:-6379}", "--metrics-bind", "0.0.0.0:${METRICS_PORT:-9190}"]

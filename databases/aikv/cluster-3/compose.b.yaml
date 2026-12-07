@@ -15,7 +15,10 @@ services:
     volumes:
       - ${DATA_DIR:-/var/lib/aiops}/aikv-c3b/node-1:/var/lib/aikv
       - ./b-node-1.toml:/etc/aikv/aikv.toml:ro
-    command: ["--config", "/etc/aikv/aikv.toml", "--node-id", "1", "--bootstrap"]
+    labels:
+      aiops.metrics.enable: "true"
+      aiops.metrics.port: "9200"
+    command: ["--config", "/etc/aikv/aikv.toml", "--node-id", "1", "--bootstrap", "--metrics-bind", "0.0.0.0:9200"]
   aikv-node-2:
     platform: ${SLOT_PLATFORM:-linux/amd64}
     cpus: ${SLOT_CPUS:-2}
@@ -30,7 +33,10 @@ services:
     volumes:
       - ${DATA_DIR:-/var/lib/aiops}/aikv-c3b/node-2:/var/lib/aikv
       - ./b-node-2.toml:/etc/aikv/aikv.toml:ro
-    command: ["--config", "/etc/aikv/aikv.toml", "--node-id", "2"]
+    labels:
+      aiops.metrics.enable: "true"
+      aiops.metrics.port: "9201"
+    command: ["--config", "/etc/aikv/aikv.toml", "--node-id", "2", "--metrics-bind", "0.0.0.0:9201"]
   aikv-node-3:
     platform: ${SLOT_PLATFORM:-linux/amd64}
     cpus: ${SLOT_CPUS:-2}
@@ -45,4 +51,7 @@ services:
     volumes:
       - ${DATA_DIR:-/var/lib/aiops}/aikv-c3b/node-3:/var/lib/aikv
       - ./b-node-3.toml:/etc/aikv/aikv.toml:ro
-    command: ["--config", "/etc/aikv/aikv.toml", "--node-id", "3"]
+    labels:
+      aiops.metrics.enable: "true"
+      aiops.metrics.port: "9202"
+    command: ["--config", "/etc/aikv/aikv.toml", "--node-id", "3", "--metrics-bind", "0.0.0.0:9202"]
