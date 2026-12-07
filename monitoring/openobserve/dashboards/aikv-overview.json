@@ -1,0 +1,831 @@
+{
+  "version": 8,
+  "title": "AiKv 监控总览",
+  "description": "宿主机资源 (host_metrics) 与容器 cgroup (docker_stats) 统一多 Tab 监控面板",
+  "role": "",
+  "variables": {
+    "list": [
+      {
+        "type": "query_values",
+        "name": "host_name",
+        "label": "Host Name",
+        "query_data": {
+          "stream_type": "metrics",
+          "stream": "system_cpu_load_average_1m",
+          "field": "host_name"
+        },
+        "value": ".*",
+        "multiSelect": false
+      },
+      {
+        "type": "query_values",
+        "name": "container_name",
+        "label": "Container Name",
+        "query_data": {
+          "stream_type": "metrics",
+          "stream": "container_cpu_utilization",
+          "field": "container_name"
+        },
+        "value": ".*",
+        "multiSelect": false
+      }
+    ],
+    "showDynamicFilters": true
+  },
+  "tabs": [
+    {
+      "tabId": "tab_host",
+      "name": "宿主机资源",
+      "panels": [
+        {
+          "id": "panel_host_cpu_total",
+          "type": "line",
+          "title": "CPU 总利用率 (%)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "100 * (1 - sum by (host_name) (rate(system_cpu_time{host_name=~\"$host_name\", state=\"idle\"}[1m])) / sum by (host_name) (rate(system_cpu_time{host_name=~\"$host_name\"}[1m])))",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_cpu_time",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 0,
+            "w": 96,
+            "h": 16,
+            "i": 1
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom",
+            "unit": "percent"
+          }
+        },
+        {
+          "id": "panel_host_cpu_breakdown",
+          "type": "line",
+          "title": "CPU 分项拆解 (%)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "100 * sum by (state) (rate(system_cpu_time{host_name=~\"$host_name\", state!=\"idle\"}[1m])) / ignoring(state) group_left sum(rate(system_cpu_time{host_name=~\"$host_name\"}[1m]))",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_cpu_time",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{state}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 0,
+            "w": 96,
+            "h": 16,
+            "i": 2
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom",
+            "unit": "percent"
+          }
+        },
+        {
+          "id": "panel_host_load",
+          "type": "line",
+          "title": "系统负载 (Load 1m / 5m / 15m)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "system_cpu_load_average_1m{host_name=~\"$host_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_cpu_load_average_1m",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}} 1m"
+              }
+            },
+            {
+              "query": "system_cpu_load_average_5m{host_name=~\"$host_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_cpu_load_average_5m",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}} 5m"
+              }
+            },
+            {
+              "query": "system_cpu_load_average_15m{host_name=~\"$host_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_cpu_load_average_15m",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}} 15m"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 16,
+            "w": 96,
+            "h": 16,
+            "i": 3
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_host_memory",
+          "type": "line",
+          "title": "内存分布 (GiB)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "sum by (state) (system_memory_usage{host_name=~\"$host_name\"}) / 1073741824",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_memory_usage",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{state}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 16,
+            "w": 96,
+            "h": 16,
+            "i": 4
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_host_disk_bw",
+          "type": "line",
+          "title": "磁盘读写吞吐 (MB/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "sum by (device, direction) (rate(system_disk_io{host_name=~\"$host_name\"}[1m])) / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_disk_io",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{device}} {{direction}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 32,
+            "w": 96,
+            "h": 16,
+            "i": 5
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_host_disk_iops",
+          "type": "line",
+          "title": "磁盘 IOPS (ops/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "sum by (device, direction) (rate(system_disk_operations{host_name=~\"$host_name\"}[1m]))",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_disk_operations",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{device}} {{direction}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 32,
+            "w": 96,
+            "h": 16,
+            "i": 6
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_host_disk_iotime",
+          "type": "line",
+          "title": "磁盘 I/O 忙碌度 (s/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "sum by (device) (rate(system_disk_io_time{host_name=~\"$host_name\"}[1m]))",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_disk_io_time",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{device}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 48,
+            "w": 96,
+            "h": 16,
+            "i": 7
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_host_fs_usage",
+          "type": "line",
+          "title": "文件系统用量 (GiB)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "sum by (mountpoint, state) (system_filesystem_usage{host_name=~\"$host_name\"}) / 1073741824",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_filesystem_usage",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{mountpoint}} {{state}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 48,
+            "w": 96,
+            "h": 16,
+            "i": 8
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_host_net_bw",
+          "type": "line",
+          "title": "网络吞吐 (MB/s, 排除 lo)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "sum by (device, direction) (rate(system_network_io{host_name=~\"$host_name\", device!=\"lo\"}[1m])) / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_network_io",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{device}} {{direction}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 64,
+            "w": 96,
+            "h": 16,
+            "i": 9
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_host_net_pps_drop",
+          "type": "line",
+          "title": "网络包速率与丢包 (pps, 排除 lo)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "sum by (device, direction) (rate(system_network_packets{host_name=~\"$host_name\", device!=\"lo\"}[1m]))",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_network_packets",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "pps {{device}} {{direction}}"
+              }
+            },
+            {
+              "query": "sum by (device, direction) (rate(system_network_dropped{host_name=~\"$host_name\", device!=\"lo\"}[1m]))",
+              "customQuery": true,
+              "fields": {
+                "stream": "system_network_dropped",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "drop {{device}} {{direction}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 64,
+            "w": 96,
+            "h": 16,
+            "i": 10
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        }
+      ]
+    },
+    {
+      "tabId": "tab_container",
+      "name": "容器与 cgroup",
+      "panels": [
+        {
+          "id": "panel_cnt_cpu_util",
+          "type": "line",
+          "title": "容器 CPU 利用率 (%)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "container_cpu_utilization{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_cpu_utilization",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}}/{{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 0,
+            "w": 96,
+            "h": 16,
+            "i": 1
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom",
+            "unit": "percent"
+          }
+        },
+        {
+          "id": "panel_cnt_throttle_periods",
+          "type": "line",
+          "title": "CPU Throttling 限流周期速率 (/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "rate(container_cpu_throttling_data_throttled_periods{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_cpu_throttling_data_throttled_periods",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}}/{{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 0,
+            "w": 96,
+            "h": 16,
+            "i": 2
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cnt_throttle_time",
+          "type": "line",
+          "title": "CPU Throttling 限流耗时 (ms/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "rate(container_cpu_throttling_data_throttled_time{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1000000",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_cpu_throttling_data_throttled_time",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}}/{{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 16,
+            "w": 96,
+            "h": 16,
+            "i": 3
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cnt_mem_total",
+          "type": "line",
+          "title": "容器内存用量 (MiB)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "container_memory_usage_total{host_name=~\"$host_name\", container_name=~\"$container_name\"} / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_memory_usage_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}}/{{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 16,
+            "w": 96,
+            "h": 16,
+            "i": 4
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cnt_mem_percent",
+          "type": "line",
+          "title": "容器内存使用占比 (%)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "container_memory_percent{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_memory_percent",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}}/{{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 32,
+            "w": 96,
+            "h": 16,
+            "i": 5
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom",
+            "unit": "percent"
+          }
+        },
+        {
+          "id": "panel_cnt_mem_file",
+          "type": "line",
+          "title": "容器 Page Cache (memory.file, MiB)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "container_memory_file{host_name=~\"$host_name\", container_name=~\"$container_name\"} / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_memory_file",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}}/{{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 32,
+            "w": 96,
+            "h": 16,
+            "i": 6
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cnt_blockio",
+          "type": "line",
+          "title": "容器块设备读写速率 (MB/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "sum by (container_name, operation) (rate(container_blockio_io_service_bytes_recursive{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])) / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_blockio_io_service_bytes_recursive",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{container_name}} {{operation}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 48,
+            "w": 96,
+            "h": 16,
+            "i": 7
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cnt_net",
+          "type": "line",
+          "title": "容器网络收发速率 (MB/s, bridge 模式)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "rate(container_network_io_usage_rx_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_network_io_usage_rx_bytes",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "rx {{container_name}}"
+              }
+            },
+            {
+              "query": "rate(container_network_io_usage_tx_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_network_io_usage_tx_bytes",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "tx {{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 48,
+            "w": 96,
+            "h": 16,
+            "i": 8
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        }
+      ]
+    }
+  ]
+}

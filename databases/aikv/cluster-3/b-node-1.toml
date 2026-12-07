@@ -1,0 +1,32 @@
+# aikv-cluster-3b 节点 1 (跨机访问可用 sed 将 127.0.0.1 替换为宿主机 IP)
+[server]
+bind = "0.0.0.0:6389"
+
+[storage]
+data_dir = "/var/lib/aikv/data"
+sync_wal = false
+
+[cluster]
+enabled = true
+data_group_count = 16
+replication_factor = 3
+auto_balance_leaders = true
+raft_bind = "0.0.0.0:16389"
+advertise_client_addr = "127.0.0.1:6389"
+advertise_raft_addr = "127.0.0.1:16389"
+raft_log_dir = "/var/lib/aikv/raft"
+
+[[cluster.peers]]
+node_id = 1
+client_addr = "127.0.0.1:6389"
+raft_addr = "127.0.0.1:16389"
+
+[[cluster.peers]]
+node_id = 2
+client_addr = "127.0.0.1:6390"
+raft_addr = "127.0.0.1:16390"
+
+[[cluster.peers]]
+node_id = 3
+client_addr = "127.0.0.1:6391"
+raft_addr = "127.0.0.1:16391"

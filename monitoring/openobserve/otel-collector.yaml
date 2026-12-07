@@ -1,0 +1,75 @@
+receivers:
+  host_metrics:
+    collection_interval: 5s
+    root_path: /hostfs
+    scrapers:
+      cpu: {}
+      memory: {}
+      disk: {}
+      filesystem:
+        exclude_fs_types:
+          fs_types:
+            - tmpfs
+            - overlay
+            - squashfs
+            - proc
+            - sysfs
+            - cgroup
+            - cgroup2
+            - devtmpfs
+            - devpts
+            - mqueue
+            - autofs
+            - nsfs
+            - tracefs
+            - debugfs
+            - ramfs
+            - fuse.lxcfs
+          match_type: strict
+        exclude_mount_points:
+          mount_points:
+            - ^/(dev|proc|sys|run|var/lib/docker)(/.*)?$
+          match_type: regexp
+      load: {}
+      network: {}
+      processes: {}
+
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    collection_interval: 5s
+    metrics:
+      container.cpu.throttling_data.throttled_periods:
+        enabled: true
+      container.cpu.throttling_data.throttled_time:
+        enabled: true
+      container.memory.usage.limit:
+        enabled: true
+      container.memory.percent:
+        enabled: true
+
+processors:
+  memory_limiter:
+    check_interval: 2s
+    limit_mib: 256
+    spike_limit_mib: 64
+  resource:
+    attributes:
+      - key: host.name
+        value: "${env:HOST_NAME}"
+        action: upsert
+  batch:
+    send_batch_size: 1024
+    timeout: 5s
+
+exporters:
+  otlp_http/openobserve:
+    endpoint: "${env:OPENOBSERVE_ENDPOINT}"
+    headers:
+      Authorization: "${env:OPENOBSERVE_AUTH_HEADER}"
+
+service:
+  pipelines:
+    metrics:
+      receivers: [host_metrics, docker_stats]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp_http/openobserve]

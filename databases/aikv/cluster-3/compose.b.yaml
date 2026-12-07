@@ -1,0 +1,48 @@
+name: aikv-cluster-3b
+
+services:
+  aikv-node-1:
+    platform: ${SLOT_PLATFORM:-linux/amd64}
+    cpus: ${SLOT_CPUS:-2}
+    mem_limit: ${SLOT_MEM:-2g}
+    memswap_limit: ${SLOT_MEM:-2g}
+    network_mode: host
+    init: true
+    restart: "no"
+    stop_grace_period: 20s
+    container_name: aikv-c3b-1
+    image: ${AIKV_IMAGE:-aikv:dev}
+    volumes:
+      - ${DATA_DIR:-/var/lib/aiops}/aikv-c3b/node-1:/var/lib/aikv
+      - ./b-node-1.toml:/etc/aikv/aikv.toml:ro
+    command: ["--config", "/etc/aikv/aikv.toml", "--node-id", "1", "--bootstrap"]
+  aikv-node-2:
+    platform: ${SLOT_PLATFORM:-linux/amd64}
+    cpus: ${SLOT_CPUS:-2}
+    mem_limit: ${SLOT_MEM:-2g}
+    memswap_limit: ${SLOT_MEM:-2g}
+    network_mode: host
+    init: true
+    restart: "no"
+    stop_grace_period: 20s
+    container_name: aikv-c3b-2
+    image: ${AIKV_IMAGE:-aikv:dev}
+    volumes:
+      - ${DATA_DIR:-/var/lib/aiops}/aikv-c3b/node-2:/var/lib/aikv
+      - ./b-node-2.toml:/etc/aikv/aikv.toml:ro
+    command: ["--config", "/etc/aikv/aikv.toml", "--node-id", "2"]
+  aikv-node-3:
+    platform: ${SLOT_PLATFORM:-linux/amd64}
+    cpus: ${SLOT_CPUS:-2}
+    mem_limit: ${SLOT_MEM:-2g}
+    memswap_limit: ${SLOT_MEM:-2g}
+    network_mode: host
+    init: true
+    restart: "no"
+    stop_grace_period: 20s
+    container_name: aikv-c3b-3
+    image: ${AIKV_IMAGE:-aikv:dev}
+    volumes:
+      - ${DATA_DIR:-/var/lib/aiops}/aikv-c3b/node-3:/var/lib/aikv
+      - ./b-node-3.toml:/etc/aikv/aikv.toml:ro
+    command: ["--config", "/etc/aikv/aikv.toml", "--node-id", "3"]

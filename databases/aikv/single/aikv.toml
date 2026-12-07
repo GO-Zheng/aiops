@@ -1,0 +1,6 @@
+# AiKv 单机配置 (监听端口默认 6379, 可通过 compose.yaml 中 PORT 环境变量与 --bind 覆盖)
+[server]
+bind = "0.0.0.0:6379"
+
+[storage]
+data_dir = "/var/lib/aikv/data"

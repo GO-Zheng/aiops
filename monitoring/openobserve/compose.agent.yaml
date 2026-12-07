@@ -1,0 +1,20 @@
+name: hostmetrics
+
+services:
+  otel-collector:
+    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector-contrib:0.166.0}
+    container_name: aiops-hostmetrics
+    user: "0:0"
+    init: true
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    environment:
+      HOST_NAME: "${HOST_NAME:?set HOST_NAME in .env}"
+      OPENOBSERVE_ENDPOINT: "${OPENOBSERVE_ENDPOINT:?set OPENOBSERVE_ENDPOINT in .env}"
+      OPENOBSERVE_AUTH_HEADER: "${OPENOBSERVE_AUTH_HEADER:?set OPENOBSERVE_AUTH_HEADER in .env}"
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - /:/hostfs:ro,rslave
+      - /var/run/docker.sock:/var/run/docker.sock:ro

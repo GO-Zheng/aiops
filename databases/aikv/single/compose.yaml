@@ -1,0 +1,17 @@
+# 支持同机单开或双开: 通过 `docker compose -p aikv-1` / `INSTANCE=2 PORT=6380 docker compose -p aikv-2` 隔离
+services:
+  aikv:
+    platform: ${SLOT_PLATFORM:-linux/amd64}
+    cpus: ${SLOT_CPUS:-2}
+    mem_limit: ${SLOT_MEM:-2g}
+    memswap_limit: ${SLOT_MEM:-2g}
+    network_mode: host
+    init: true
+    restart: "no"
+    stop_grace_period: 20s
+    container_name: aikv-${INSTANCE:-1}
+    image: ${AIKV_IMAGE:-aikv:dev}
+    volumes:
+      - ${DATA_DIR:-/var/lib/aiops}/aikv-single-${INSTANCE:-1}:/var/lib/aikv
+      - ./aikv.toml:/etc/aikv/aikv.toml:ro
+    command: ["--config", "/etc/aikv/aikv.toml", "--bind", "0.0.0.0:${PORT:-6379}"]
