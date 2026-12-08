@@ -74,12 +74,13 @@
 
 `dashboards/` 目录提供统一的多 Tab OpenObserve 仪表盘模板:
 
-- `dashboards/aikv-overview.json` (**AiKv 监控总览**): 按排障动线内置 5 个 Tab 页签, 按 `host_name` 与 `container_name` 动态筛选:
-  - **总览与流量** (8 面板): 瞬时 OPS, 命令吞吐, 活跃连接, 网络带宽, Keyspace/Lua 命中率, 进程 RSS 与集群重定向;
-  - **命令与慢日志** (7 面板): 按命令 QPS/P99/P999/Max, 底层 `AiDb` `db_op` P99, 错误分类速率与最近慢日志明细表;
-  - **AiDb 存储引擎** (10 面板): 实时写放大 (总 WA & LSM WA), WAL/Flush/Compaction 带宽, 4 类 Write Stall, BlockCache/TableCache/Bloom 命中率, MemTable 与 CF 层级文件数;
-  - **容器与 cgroup** (8 面板): 容器 CPU 利用率, CPU Throttling 限流周期与耗时, 容器内存与 PageCache, 块设备 I/O 与网络速率;
-  - **宿主机资源** (10 面板): CPU 利用率与分项拆解, 系统负载, 内存分布, 磁盘吞吐/IOPS/忙碌度, 文件系统用量, 网络吞吐与丢包.
+- `dashboards/aikv-overview.json` (**AiKv 监控总览**): 按排障动线内置 6 个 Tab 页签, 按 `host_name` 与 `container_name` 动态筛选 (Tab 5 宿主机资源按 `host_name` 筛选):
+  - **总览与流量** (10 面板): 命令吞吐, 失败命令速率, 活跃连接, 连接建立/拒绝速率, 网络带宽, Keyspace/Lua 命中率, 进程内存构成 (RSS/BlockCache/Lua), 实例 Uptime, `AiDb` 后台致命错误与瞬时 OPS;
+  - **命令与慢日志** (9 面板): Top 15 命令 QPS, 基于 Histogram 的 1m 窗口 P50/P99/P999 延迟, 底层 `AiDb` `db_op` QPS 与 P99 延迟, 错误分类速率, SlowLog 缓冲条数与含 `instance` 归属的慢日志明细表;
+  - **AiDb 存储引擎** (14 面板): 实时写放大 (总 WA & LSM WA), WAL/Flush/Compaction 带宽, Write Stall 速率/NoSlowdown 拒绝/P99 耗时/限流带宽, BlockCache 分层命中率与淘汰速率, TableCache/Bloom 有效率, MemTable/WriteBuffer 用量, Immutable MemTable 与活跃 Snapshot 数, 后台并发数与完成速率 (含 Tombstone/TrivialMove), CF SST/Pending/层级文件数;
+  - **容器与 cgroup** (7 面板): 容器 CPU 利用率, CPU Throttling 限流周期与耗时, 容器内存用量 vs Limit, 内存占比, Page Cache 与块设备 I/O 速率;
+  - **宿主机资源** (11 面板): 按 `host_name` 隔离的 CPU 利用率与分项拆解, 系统负载, 内存分布, 磁盘吞吐/IOPS/忙碌度, 文件系统用量, 网络吞吐, 网络包速率与丢包速率;
+  - **集群与 Raft** (8 面板): `MetaRaft` Leader 状态, `Route Version`, `MultiRaft` Group 分布 (`total`/`leader`/`follower`), 集群重定向与跨槽拒绝, 迁移与待处理成员变更, `AppendBatcher` 速率与平均批大小, `RaftLogDB` 存储体积.
 
 可在 OpenObserve Web UI (`Dashboards` -> `Import`) 手动导入, 或在服务端宿主机通过 API 一键导入:
 

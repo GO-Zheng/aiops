@@ -1,7 +1,7 @@
 {
   "version": 8,
   "title": "AiKv 监控总览",
-  "description": "AiKv 数据库流量, 命令延迟与慢日志, AiDb LSM 存储引擎, 容器 cgroup 与宿主机资源 5-Tab 排障仪表盘",
+  "description": "AiKv 数据库流量, 命令延迟与慢日志, AiDb LSM 存储引擎, 容器 cgroup, 宿主机资源与集群 Raft 6-Tab 排障仪表盘",
   "role": "",
   "variables": {
     "list": [
@@ -38,17 +38,17 @@
       "name": "总览与流量",
       "panels": [
         {
-          "id": "panel_ov_ops",
+          "id": "panel_ov_qps",
           "type": "line",
-          "title": "瞬时 OPS (ops/s)",
+          "title": "命令吞吐速率 (ops/s)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "aikv_instantaneous_ops_per_sec{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "query": "sum by (host_name, container_name) (rate(aikv_commands_processed_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
               "customQuery": true,
               "fields": {
-                "stream": "aikv_instantaneous_ops_per_sec",
+                "stream": "aikv_commands_processed_total",
                 "stream_type": "metrics",
                 "x": [],
                 "y": [],
@@ -77,17 +77,17 @@
           }
         },
         {
-          "id": "panel_ov_qps",
+          "id": "panel_ov_failed_rate",
           "type": "line",
-          "title": "命令吞吐速率 (cmd/s)",
+          "title": "失败命令速率 (err/s)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (host_name, container_name) (rate(aikv_commands_processed_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
+              "query": "sum by (host_name, container_name) (rate(aikv_cmd_failed_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
               "customQuery": true,
               "fields": {
-                "stream": "aikv_commands_processed_total",
+                "stream": "aikv_cmd_failed_calls_total",
                 "stream_type": "metrics",
                 "x": [],
                 "y": [],
@@ -155,6 +155,64 @@
           }
         },
         {
+          "id": "panel_ov_conn_rate",
+          "type": "line",
+          "title": "连接建立与拒绝速率 (/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "rate(aikv_connections_received_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_connections_received_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "received {{container_name}}"
+              }
+            },
+            {
+              "query": "rate(aikv_connections_rejected_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_connections_rejected_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "rejected {{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 16,
+            "w": 96,
+            "h": 16,
+            "i": 4
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
           "id": "panel_ov_net_bw",
           "type": "line",
           "title": "网络收发带宽 (MB/s)",
@@ -201,11 +259,11 @@
             }
           ],
           "layout": {
-            "x": 96,
-            "y": 16,
+            "x": 0,
+            "y": 32,
             "w": 96,
             "h": 16,
-            "i": 4
+            "i": 5
           },
           "config": {
             "show_legends": true,
@@ -213,9 +271,9 @@
           }
         },
         {
-          "id": "panel_ov_keyspace_hit",
+          "id": "panel_ov_hit_ratio",
           "type": "line",
-          "title": "Keyspace 命中率 (%)",
+          "title": "Keyspace & Lua Eval Cache 命中率 (%)",
           "description": "",
           "queryType": "promql",
           "queries": [
@@ -235,30 +293,9 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}}"
+                "promql_legend": "keyspace {{container_name}}"
               }
-            }
-          ],
-          "layout": {
-            "x": 0,
-            "y": 32,
-            "w": 96,
-            "h": 16,
-            "i": 5
-          },
-          "config": {
-            "show_legends": true,
-            "legend_position": "bottom",
-            "unit": "percent"
-          }
-        },
-        {
-          "id": "panel_ov_lua_hit",
-          "type": "line",
-          "title": "Lua Eval Cache 命中率 (%)",
-          "description": "",
-          "queryType": "promql",
-          "queries": [
+            },
             {
               "query": "100 * rate(aikv_eval_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / (rate(aikv_eval_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aikv_eval_cache_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
               "customQuery": true,
@@ -275,7 +312,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}}"
+                "promql_legend": "lua_eval {{container_name}}"
               }
             }
           ],
@@ -295,7 +332,7 @@
         {
           "id": "panel_ov_mem",
           "type": "line",
-          "title": "进程 RSS 与 Lua 内存 (MiB)",
+          "title": "进程内存构成 (RSS / BlockCache / Lua, MiB)",
           "description": "",
           "queryType": "promql",
           "queries": [
@@ -316,6 +353,25 @@
               },
               "config": {
                 "promql_legend": "rss {{container_name}}"
+              }
+            },
+            {
+              "query": "aidb_block_cache_usage_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"} / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_block_cache_usage_bytes",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "block_cache {{container_name}}"
               }
             },
             {
@@ -351,17 +407,17 @@
           }
         },
         {
-          "id": "panel_ov_cluster_redir",
+          "id": "panel_ov_uptime",
           "type": "line",
-          "title": "集群重定向与跨槽拒绝 (/s)",
+          "title": "实例运行时间 (Uptime, 小时)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (container_name, type) (rate(aikv_redirect_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
+              "query": "aikv_uptime_seconds{host_name=~\"$host_name\", container_name=~\"$container_name\"} / 3600",
               "customQuery": true,
               "fields": {
-                "stream": "aikv_redirect_total",
+                "stream": "aikv_uptime_seconds",
                 "stream_type": "metrics",
                 "x": [],
                 "y": [],
@@ -373,26 +429,7 @@
                 }
               },
               "config": {
-                "promql_legend": "redir {{type}} {{container_name}}"
-              }
-            },
-            {
-              "query": "rate(aikv_cross_slot_rejects_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
-              "customQuery": true,
-              "fields": {
-                "stream": "aikv_cross_slot_rejects_total",
-                "stream_type": "metrics",
-                "x": [],
-                "y": [],
-                "z": [],
-                "filter": {
-                  "filterType": "group",
-                  "logicalOperator": "AND",
-                  "conditions": []
-                }
-              },
-              "config": {
-                "promql_legend": "cross_slot {{container_name}}"
+                "promql_legend": "{{host_name}}/{{container_name}}"
               }
             }
           ],
@@ -402,6 +439,84 @@
             "w": 96,
             "h": 16,
             "i": 8
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_ov_bg_errors",
+          "type": "line",
+          "title": "AiDb 后台致命错误 (0=正常)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "aidb_background_errors{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_background_errors",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}}/{{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 64,
+            "w": 96,
+            "h": 16,
+            "i": 9
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_ov_inst_ops",
+          "type": "line",
+          "title": "瞬时 OPS (200ms 滑动窗口, ops/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "aikv_instantaneous_ops_per_sec{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_instantaneous_ops_per_sec",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}}/{{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 64,
+            "w": 96,
+            "h": 16,
+            "i": 10
           },
           "config": {
             "show_legends": true,
@@ -417,12 +532,12 @@
         {
           "id": "panel_cmd_qps",
           "type": "line",
-          "title": "按命令 QPS (ops/s)",
+          "title": "Top 15 命令 QPS (ops/s)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (container_name, cmd) (rate(aikv_cmd_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
+              "query": "topk(15, sum by (container_name, cmd) (rate(aikv_cmd_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])))",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_cmd_calls_total",
@@ -454,17 +569,17 @@
           }
         },
         {
-          "id": "panel_cmd_p99",
+          "id": "panel_cmd_p50",
           "type": "line",
-          "title": "按命令 P99 延迟 (us)",
+          "title": "按命令 P50 延迟 (us, 1m 窗口)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "aikv_cmd_duration_us{host_name=~\"$host_name\", container_name=~\"$container_name\", quantile=\"0.99\"}",
+              "query": "histogram_quantile(0.50, sum by (container_name, cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])))",
               "customQuery": true,
               "fields": {
-                "stream": "aikv_cmd_duration_us",
+                "stream": "aikv_cmd_duration_us_bucket",
                 "stream_type": "metrics",
                 "x": [],
                 "y": [],
@@ -493,17 +608,17 @@
           }
         },
         {
-          "id": "panel_cmd_p999_max",
+          "id": "panel_cmd_p99",
           "type": "line",
-          "title": "按命令 P999 与 Max 延迟 (us)",
+          "title": "按命令 P99 延迟 (us, 1m 窗口)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "aikv_cmd_duration_us{host_name=~\"$host_name\", container_name=~\"$container_name\", quantile=~\"0.999|max\"}",
+              "query": "histogram_quantile(0.99, sum by (container_name, cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])))",
               "customQuery": true,
               "fields": {
-                "stream": "aikv_cmd_duration_us",
+                "stream": "aikv_cmd_duration_us_bucket",
                 "stream_type": "metrics",
                 "x": [],
                 "y": [],
@@ -515,7 +630,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{cmd}} {{quantile}}"
+                "promql_legend": "{{container_name}} {{cmd}}"
               }
             }
           ],
@@ -532,17 +647,95 @@
           }
         },
         {
-          "id": "panel_cmd_db_op_p99",
+          "id": "panel_cmd_p999",
           "type": "line",
-          "title": "AiDb 底层操作 P99 延迟 (us)",
+          "title": "按命令 P999 延迟 (us, 1m 窗口)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "aidb_db_op_duration_us{host_name=~\"$host_name\", container_name=~\"$container_name\", quantile=\"0.99\"}",
+              "query": "histogram_quantile(0.999, sum by (container_name, cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])))",
               "customQuery": true,
               "fields": {
-                "stream": "aidb_db_op_duration_us",
+                "stream": "aikv_cmd_duration_us_bucket",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{container_name}} {{cmd}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 16,
+            "w": 96,
+            "h": 16,
+            "i": 4
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cmd_db_op_qps",
+          "type": "line",
+          "title": "AiDb 底层操作 QPS (/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "sum by (container_name, op) (rate(aidb_db_op_count_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_db_op_count_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{container_name}} {{op}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 32,
+            "w": 96,
+            "h": 16,
+            "i": 5
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cmd_db_op_p99",
+          "type": "line",
+          "title": "AiDb 底层操作 P99 延迟 (us, 1m 窗口)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "histogram_quantile(0.99, sum by (container_name, op, le) (rate(aidb_db_op_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])))",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_db_op_duration_us_bucket",
                 "stream_type": "metrics",
                 "x": [],
                 "y": [],
@@ -560,10 +753,10 @@
           ],
           "layout": {
             "x": 96,
-            "y": 16,
+            "y": 32,
             "w": 96,
             "h": 16,
-            "i": 4
+            "i": 6
           },
           "config": {
             "show_legends": true,
@@ -599,10 +792,10 @@
           ],
           "layout": {
             "x": 0,
-            "y": 32,
+            "y": 48,
             "w": 96,
             "h": 16,
-            "i": 5
+            "i": 7
           },
           "config": {
             "show_legends": true,
@@ -638,10 +831,10 @@
           ],
           "layout": {
             "x": 96,
-            "y": 32,
+            "y": 48,
             "w": 96,
             "h": 16,
-            "i": 6
+            "i": 8
           },
           "config": {
             "show_legends": true,
@@ -652,11 +845,11 @@
           "id": "panel_cmd_slowlog_table",
           "type": "table",
           "title": "最近慢日志明细 (SlowLog)",
-          "description": "来自 OpenObserve default logs 流的 event='aikv_slowlog' 结构化慢查询记录",
+          "description": "来自 OpenObserve default logs 流的 event='aikv_slowlog' 结构化慢查询记录 (含 instance 归属)",
           "queryType": "sql",
           "queries": [
             {
-              "query": "SELECT _timestamp, host_name, cmd, duration_us, argv, client_addr FROM default WHERE event = 'aikv_slowlog' ORDER BY _timestamp DESC LIMIT 50",
+              "query": "SELECT _timestamp, host_name, instance, cmd, duration_us, argv, client_addr FROM default WHERE event = 'aikv_slowlog' AND ('$host_name' = '.*' OR host_name = '$host_name') ORDER BY _timestamp DESC LIMIT 50",
               "customQuery": true,
               "fields": {
                 "stream": "default",
@@ -677,10 +870,10 @@
           ],
           "layout": {
             "x": 0,
-            "y": 48,
+            "y": 64,
             "w": 192,
             "h": 18,
-            "i": 7
+            "i": 9
           },
           "config": {
             "show_legends": false
@@ -868,7 +1061,7 @@
         {
           "id": "panel_db_stall_rate",
           "type": "line",
-          "title": "Write Stall 触发速率 (/s)",
+          "title": "Write Stall 触发与拒绝速率 (/s)",
           "description": "",
           "queryType": "promql",
           "queries": [
@@ -890,6 +1083,25 @@
               "config": {
                 "promql_legend": "{{container_name}} {{kind}}"
               }
+            },
+            {
+              "query": "rate(aidb_write_stall_no_slowdown_rejects_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_write_stall_no_slowdown_rejects_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "no_slowdown_reject {{container_name}}"
+              }
             }
           ],
           "layout": {
@@ -907,15 +1119,15 @@
         {
           "id": "panel_db_stall_dur",
           "type": "line",
-          "title": "Write Stall P99 / Max 耗时 (us)",
+          "title": "Write Stall P99 耗时 (us, 1m 窗口)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "aidb_write_stall_duration_us{host_name=~\"$host_name\", container_name=~\"$container_name\", quantile=~\"0.99|max\"}",
+              "query": "histogram_quantile(0.99, sum by (container_name, kind, le) (rate(aidb_write_stall_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])))",
               "customQuery": true,
               "fields": {
-                "stream": "aidb_write_stall_duration_us",
+                "stream": "aidb_write_stall_duration_us_bucket",
                 "stream_type": "metrics",
                 "x": [],
                 "y": [],
@@ -927,7 +1139,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{kind}} {{quantile}}"
+                "promql_legend": "{{container_name}} {{kind}}"
               }
             }
           ],
@@ -944,9 +1156,48 @@
           }
         },
         {
-          "id": "panel_db_block_cache",
+          "id": "panel_db_stall_delayed_bw",
           "type": "line",
-          "title": "BlockCache 命中率 (%) & 淘汰速率",
+          "title": "Write Stall 限流延迟写入带宽 (MB/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "rate(aidb_write_stall_delayed_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_write_stall_delayed_bytes_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 32,
+            "w": 96,
+            "h": 16,
+            "i": 5
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_db_block_cache_hit",
+          "type": "line",
+          "title": "BlockCache 分层命中率 (%)",
           "description": "",
           "queryType": "promql",
           "queries": [
@@ -966,9 +1217,68 @@
                 }
               },
               "config": {
-                "promql_legend": "hit% {{container_name}}"
+                "promql_legend": "total {{container_name}}"
               }
             },
+            {
+              "query": "100 * rate(aidb_block_cache_high_pri_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / (rate(aidb_block_cache_high_pri_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aidb_block_cache_high_pri_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_block_cache_high_pri_hits_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "high_pri {{container_name}}"
+              }
+            },
+            {
+              "query": "100 * rate(aidb_block_cache_data_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / (rate(aidb_block_cache_data_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aidb_block_cache_data_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_block_cache_data_hits_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "data {{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 32,
+            "w": 96,
+            "h": 16,
+            "i": 6
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom",
+            "unit": "percent"
+          }
+        },
+        {
+          "id": "panel_db_block_cache_evict",
+          "type": "line",
+          "title": "BlockCache 淘汰速率 (/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
             {
               "query": "rate(aidb_block_cache_evictions_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
               "customQuery": true,
@@ -985,16 +1295,16 @@
                 }
               },
               "config": {
-                "promql_legend": "evict/s {{container_name}}"
+                "promql_legend": "{{container_name}}"
               }
             }
           ],
           "layout": {
             "x": 0,
-            "y": 32,
+            "y": 48,
             "w": 96,
             "h": 16,
-            "i": 5
+            "i": 7
           },
           "config": {
             "show_legends": true,
@@ -1049,10 +1359,10 @@
           ],
           "layout": {
             "x": 96,
-            "y": 32,
+            "y": 48,
             "w": 96,
             "h": 16,
-            "i": 6
+            "i": 8
           },
           "config": {
             "show_legends": true,
@@ -1063,7 +1373,7 @@
         {
           "id": "panel_db_memtable",
           "type": "line",
-          "title": "MemTable / WriteBuffer (MiB) & Immutable",
+          "title": "MemTable & WriteBuffer 内存用量 (MiB)",
           "description": "",
           "queryType": "promql",
           "queries": [
@@ -1104,7 +1414,27 @@
               "config": {
                 "promql_legend": "wbm {{container_name}}"
               }
-            },
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 64,
+            "w": 96,
+            "h": 16,
+            "i": 9
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_db_imm_snapshots",
+          "type": "line",
+          "title": "Immutable MemTable 与活跃 Snapshot 数",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
             {
               "query": "aidb_immutable_memtables{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
               "customQuery": true,
@@ -1123,14 +1453,33 @@
               "config": {
                 "promql_legend": "imm_cnt {{container_name}}"
               }
+            },
+            {
+              "query": "aidb_snapshots{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_snapshots",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "snapshots {{container_name}}"
+              }
             }
           ],
           "layout": {
-            "x": 0,
-            "y": 48,
+            "x": 96,
+            "y": 64,
             "w": 96,
             "h": 16,
-            "i": 7
+            "i": 10
           },
           "config": {
             "show_legends": true,
@@ -1138,9 +1487,9 @@
           }
         },
         {
-          "id": "panel_db_bg_jobs",
+          "id": "panel_db_bg_running",
           "type": "line",
-          "title": "后台 Flush & Compaction 并发与速率",
+          "title": "后台 Flush & Compaction 运行中并发数",
           "description": "",
           "queryType": "promql",
           "queries": [
@@ -1181,7 +1530,27 @@
               "config": {
                 "promql_legend": "run_compact {{container_name}}"
               }
-            },
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 80,
+            "w": 96,
+            "h": 16,
+            "i": 11
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_db_bg_rate",
+          "type": "line",
+          "title": "后台任务完成速率 (/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
             {
               "query": "rate(aidb_flushes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
               "customQuery": true,
@@ -1219,14 +1588,52 @@
               "config": {
                 "promql_legend": "compact/s {{container_name}}"
               }
+            },
+            {
+              "query": "rate(aidb_tombstone_compactions_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_tombstone_compactions_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "tombstone/s {{container_name}}"
+              }
+            },
+            {
+              "query": "rate(aidb_trivial_moves_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_trivial_moves_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "trivial_move/s {{container_name}}"
+              }
             }
           ],
           "layout": {
             "x": 96,
-            "y": 48,
+            "y": 80,
             "w": 96,
             "h": 16,
-            "i": 8
+            "i": 12
           },
           "config": {
             "show_legends": true,
@@ -1281,10 +1688,10 @@
           ],
           "layout": {
             "x": 0,
-            "y": 64,
+            "y": 96,
             "w": 96,
             "h": 16,
-            "i": 9
+            "i": 13
           },
           "config": {
             "show_legends": true,
@@ -1320,10 +1727,10 @@
           ],
           "layout": {
             "x": 96,
-            "y": 64,
+            "y": 96,
             "w": 96,
             "h": 16,
-            "i": 10
+            "i": 14
           },
           "config": {
             "show_legends": true,
@@ -1457,7 +1864,7 @@
         {
           "id": "panel_cnt_mem_total",
           "type": "line",
-          "title": "容器内存用量 (MiB)",
+          "title": "容器内存用量 vs Limit (MiB)",
           "description": "",
           "queryType": "promql",
           "queries": [
@@ -1477,7 +1884,26 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "used {{host_name}}/{{container_name}}"
+              }
+            },
+            {
+              "query": "container_memory_usage_limit{host_name=~\"$host_name\", container_name=~\"$container_name\"} / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_memory_usage_limit",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "limit {{host_name}}/{{container_name}}"
               }
             }
           ],
@@ -1580,7 +2006,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (container_name, operation) (rate(container_blockio_io_service_bytes_recursive{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])) / 1048576",
+              "query": "sum by (host_name, container_name, operation) (rate(container_blockio_io_service_bytes_recursive{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "container_blockio_io_service_bytes_recursive",
@@ -1595,7 +2021,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{operation}}"
+                "promql_legend": "{{host_name}}/{{container_name}} {{operation}}"
               }
             }
           ],
@@ -1605,64 +2031,6 @@
             "w": 96,
             "h": 16,
             "i": 7
-          },
-          "config": {
-            "show_legends": true,
-            "legend_position": "bottom"
-          }
-        },
-        {
-          "id": "panel_cnt_net",
-          "type": "line",
-          "title": "容器网络收发速率 (MB/s, bridge 模式)",
-          "description": "",
-          "queryType": "promql",
-          "queries": [
-            {
-              "query": "rate(container_network_io_usage_rx_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
-              "customQuery": true,
-              "fields": {
-                "stream": "container_network_io_usage_rx_bytes",
-                "stream_type": "metrics",
-                "x": [],
-                "y": [],
-                "z": [],
-                "filter": {
-                  "filterType": "group",
-                  "logicalOperator": "AND",
-                  "conditions": []
-                }
-              },
-              "config": {
-                "promql_legend": "rx {{container_name}}"
-              }
-            },
-            {
-              "query": "rate(container_network_io_usage_tx_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
-              "customQuery": true,
-              "fields": {
-                "stream": "container_network_io_usage_tx_bytes",
-                "stream_type": "metrics",
-                "x": [],
-                "y": [],
-                "z": [],
-                "filter": {
-                  "filterType": "group",
-                  "logicalOperator": "AND",
-                  "conditions": []
-                }
-              },
-              "config": {
-                "promql_legend": "tx {{container_name}}"
-              }
-            }
-          ],
-          "layout": {
-            "x": 96,
-            "y": 48,
-            "w": 96,
-            "h": 16,
-            "i": 8
           },
           "config": {
             "show_legends": true,
@@ -1723,7 +2091,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "100 * sum by (state) (rate(system_cpu_time{host_name=~\"$host_name\", state!=\"idle\"}[1m])) / ignoring(state) group_left sum(rate(system_cpu_time{host_name=~\"$host_name\"}[1m]))",
+              "query": "100 * sum by (host_name, state) (rate(system_cpu_time{host_name=~\"$host_name\", state!=\"idle\"}[1m])) / on(host_name) group_left sum by (host_name) (rate(system_cpu_time{host_name=~\"$host_name\"}[1m]))",
               "customQuery": true,
               "fields": {
                 "stream": "system_cpu_time",
@@ -1738,7 +2106,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{state}}"
+                "promql_legend": "{{host_name}} {{state}}"
               }
             }
           ],
@@ -1840,7 +2208,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (state) (system_memory_usage{host_name=~\"$host_name\"}) / 1073741824",
+              "query": "sum by (host_name, state) (system_memory_usage{host_name=~\"$host_name\"}) / 1073741824",
               "customQuery": true,
               "fields": {
                 "stream": "system_memory_usage",
@@ -1855,7 +2223,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{state}}"
+                "promql_legend": "{{host_name}} {{state}}"
               }
             }
           ],
@@ -1879,7 +2247,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (device, direction) (rate(system_disk_io{host_name=~\"$host_name\"}[1m])) / 1048576",
+              "query": "sum by (host_name, device, direction) (rate(system_disk_io{host_name=~\"$host_name\"}[1m])) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "system_disk_io",
@@ -1894,7 +2262,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{device}} {{direction}}"
+                "promql_legend": "{{host_name}} {{device}} {{direction}}"
               }
             }
           ],
@@ -1918,7 +2286,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (device, direction) (rate(system_disk_operations{host_name=~\"$host_name\"}[1m]))",
+              "query": "sum by (host_name, device, direction) (rate(system_disk_operations{host_name=~\"$host_name\"}[1m]))",
               "customQuery": true,
               "fields": {
                 "stream": "system_disk_operations",
@@ -1933,7 +2301,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{device}} {{direction}}"
+                "promql_legend": "{{host_name}} {{device}} {{direction}}"
               }
             }
           ],
@@ -1957,7 +2325,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (device) (rate(system_disk_io_time{host_name=~\"$host_name\"}[1m]))",
+              "query": "sum by (host_name, device) (rate(system_disk_io_time{host_name=~\"$host_name\"}[1m]))",
               "customQuery": true,
               "fields": {
                 "stream": "system_disk_io_time",
@@ -1972,7 +2340,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{device}}"
+                "promql_legend": "{{host_name}} {{device}}"
               }
             }
           ],
@@ -1996,7 +2364,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (mountpoint, state) (system_filesystem_usage{host_name=~\"$host_name\"}) / 1073741824",
+              "query": "sum by (host_name, mountpoint, state) (system_filesystem_usage{host_name=~\"$host_name\"}) / 1073741824",
               "customQuery": true,
               "fields": {
                 "stream": "system_filesystem_usage",
@@ -2011,7 +2379,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{mountpoint}} {{state}}"
+                "promql_legend": "{{host_name}} {{mountpoint}} {{state}}"
               }
             }
           ],
@@ -2035,7 +2403,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (device, direction) (rate(system_network_io{host_name=~\"$host_name\", device!=\"lo\"}[1m])) / 1048576",
+              "query": "sum by (host_name, device, direction) (rate(system_network_io{host_name=~\"$host_name\", device!=\"lo\"}[1m])) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "system_network_io",
@@ -2050,7 +2418,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{device}} {{direction}}"
+                "promql_legend": "{{host_name}} {{device}} {{direction}}"
               }
             }
           ],
@@ -2067,14 +2435,14 @@
           }
         },
         {
-          "id": "panel_host_net_pps_drop",
+          "id": "panel_host_net_pps",
           "type": "line",
-          "title": "网络包速率与丢包 (pps, 排除 lo)",
+          "title": "网络包速率 (pps, 排除 lo)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (device, direction) (rate(system_network_packets{host_name=~\"$host_name\", device!=\"lo\"}[1m]))",
+              "query": "sum by (host_name, device, direction) (rate(system_network_packets{host_name=~\"$host_name\", device!=\"lo\"}[1m]))",
               "customQuery": true,
               "fields": {
                 "stream": "system_network_packets",
@@ -2089,11 +2457,31 @@
                 }
               },
               "config": {
-                "promql_legend": "pps {{device}} {{direction}}"
+                "promql_legend": "{{host_name}} {{device}} {{direction}}"
               }
-            },
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 64,
+            "w": 96,
+            "h": 16,
+            "i": 10
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_host_net_drop",
+          "type": "line",
+          "title": "网络丢包速率 (drop/s, 排除 lo)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
             {
-              "query": "sum by (device, direction) (rate(system_network_dropped{host_name=~\"$host_name\", device!=\"lo\"}[1m]))",
+              "query": "sum by (host_name, device, direction) (rate(system_network_dropped{host_name=~\"$host_name\", device!=\"lo\"}[1m]))",
               "customQuery": true,
               "fields": {
                 "stream": "system_network_dropped",
@@ -2108,16 +2496,410 @@
                 }
               },
               "config": {
-                "promql_legend": "drop {{device}} {{direction}}"
+                "promql_legend": "{{host_name}} {{device}} {{direction}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 80,
+            "w": 96,
+            "h": 16,
+            "i": 11
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        }
+      ]
+    },
+    {
+      "tabId": "tab_cluster",
+      "name": "集群与 Raft",
+      "panels": [
+        {
+          "id": "panel_cls_meta_leader",
+          "type": "line",
+          "title": "MetaRaft Leader 状态 (1=Leader)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "aikv_cluster_meta_raft_is_leader{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_cluster_meta_raft_is_leader",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}}/{{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 0,
+            "w": 96,
+            "h": 16,
+            "i": 1
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cls_route_ver",
+          "type": "line",
+          "title": "集群 Route Version",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "aikv_cluster_route_version{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_cluster_route_version",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{host_name}}/{{container_name}}"
               }
             }
           ],
           "layout": {
             "x": 96,
-            "y": 64,
+            "y": 0,
             "w": 96,
             "h": 16,
-            "i": 10
+            "i": 2
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cls_groups",
+          "type": "line",
+          "title": "MultiRaft Group 分布 (total / leader / follower)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "aikv_cluster_groups{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_cluster_groups",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{container_name}} {{role}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 16,
+            "w": 96,
+            "h": 16,
+            "i": 3
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cls_redir",
+          "type": "line",
+          "title": "集群重定向与跨槽拒绝 (/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "sum by (container_name, type) (rate(aikv_redirect_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_redirect_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "redir {{type}} {{container_name}}"
+              }
+            },
+            {
+              "query": "rate(aikv_cross_slot_rejects_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_cross_slot_rejects_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "cross_slot {{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 16,
+            "w": 96,
+            "h": 16,
+            "i": 4
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cls_migration_memb",
+          "type": "line",
+          "title": "迁移活跃状态与待处理成员变更",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "aikv_cluster_migration_active{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_cluster_migration_active",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "migration {{container_name}}"
+              }
+            },
+            {
+              "query": "aikv_cluster_pending_membership_changes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_cluster_pending_membership_changes",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "pending_chg {{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 32,
+            "w": 96,
+            "h": 16,
+            "i": 5
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cls_batcher_rate",
+          "type": "line",
+          "title": "Raft AppendBatcher 速率 (/s)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "rate(aikv_cluster_batcher_flushes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_cluster_batcher_flushes_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "flushes/s {{container_name}}"
+              }
+            },
+            {
+              "query": "rate(aikv_cluster_batcher_entries_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_cluster_batcher_entries_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "entries/s {{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 32,
+            "w": 96,
+            "h": 16,
+            "i": 6
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cls_batcher_size",
+          "type": "line",
+          "title": "Raft AppendBatcher 平均批大小 (entries/flush)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "rate(aikv_cluster_batcher_entries_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / (rate(aikv_cluster_batcher_flushes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "customQuery": true,
+              "fields": {
+                "stream": "aikv_cluster_batcher_entries_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 48,
+            "w": 96,
+            "h": 16,
+            "i": 7
+          },
+          "config": {
+            "show_legends": true,
+            "legend_position": "bottom"
+          }
+        },
+        {
+          "id": "panel_cls_raft_log_db",
+          "type": "line",
+          "title": "RaftLogDB 存储体积 (MiB)",
+          "description": "",
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "aidb_raft_log_sst_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"} / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_raft_log_sst_bytes",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "sst {{container_name}}"
+              }
+            },
+            {
+              "query": "aidb_raft_log_memtable_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"} / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_raft_log_memtable_bytes",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "memtable {{container_name}}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 48,
+            "w": 96,
+            "h": 16,
+            "i": 8
           },
           "config": {
             "show_legends": true,
