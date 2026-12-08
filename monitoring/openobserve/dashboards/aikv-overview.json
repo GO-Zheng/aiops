@@ -9,10 +9,12 @@
         "type": "query_values",
         "name": "host_name",
         "label": "Host Name",
+        "scope": "global",
         "query_data": {
           "stream_type": "metrics",
           "stream": "system_cpu_load_average_1m",
-          "field": "host_name"
+          "field": "host_name",
+          "max_record_size": 100
         },
         "value": ".*",
         "multiSelect": false
@@ -21,10 +23,26 @@
         "type": "query_values",
         "name": "container_name",
         "label": "Container Name",
+        "scope": "global",
         "query_data": {
           "stream_type": "metrics",
           "stream": "container_cpu_utilization",
-          "field": "container_name"
+          "field": "container_name",
+          "max_record_size": 100
+        },
+        "value": ".*",
+        "multiSelect": false
+      },
+      {
+        "type": "query_values",
+        "name": "cmd",
+        "label": "Command",
+        "scope": "global",
+        "query_data": {
+          "stream_type": "metrics",
+          "stream": "aikv_cmd_calls_total",
+          "field": "cmd",
+          "max_record_size": 200
         },
         "value": ".*",
         "multiSelect": false
@@ -41,11 +59,11 @@
           "id": "panel_ov_qps",
           "type": "line",
           "title": "命令吞吐速率 (ops/s)",
-          "description": "",
+          "description": "基于 aikv_commands_processed_total 的 15s 滑动平均命令吞吐速率",
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (host_name, container_name) (rate(aikv_commands_processed_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
+              "query": "sum by (host_name, container_name) (rate(aikv_commands_processed_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_commands_processed_total",
@@ -60,7 +78,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -84,7 +102,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (host_name, container_name) (rate(aikv_cmd_failed_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
+              "query": "sum by (host_name, container_name) (rate(aikv_cmd_failed_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_cmd_failed_calls_total",
@@ -99,7 +117,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -138,7 +156,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -162,7 +180,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "rate(aikv_connections_received_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "query": "rate(aikv_connections_received_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_connections_received_total",
@@ -177,11 +195,11 @@
                 }
               },
               "config": {
-                "promql_legend": "received {{container_name}}"
+                "promql_legend": "received {container_name}"
               }
             },
             {
-              "query": "rate(aikv_connections_rejected_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "query": "rate(aikv_connections_rejected_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_connections_rejected_total",
@@ -196,7 +214,7 @@
                 }
               },
               "config": {
-                "promql_legend": "rejected {{container_name}}"
+                "promql_legend": "rejected {container_name}"
               }
             }
           ],
@@ -220,7 +238,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "rate(aikv_net_input_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
+              "query": "rate(aikv_net_input_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_net_input_bytes_total",
@@ -235,11 +253,11 @@
                 }
               },
               "config": {
-                "promql_legend": "in {{container_name}}"
+                "promql_legend": "in {container_name}"
               }
             },
             {
-              "query": "rate(aikv_net_output_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
+              "query": "rate(aikv_net_output_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_net_output_bytes_total",
@@ -254,7 +272,7 @@
                 }
               },
               "config": {
-                "promql_legend": "out {{container_name}}"
+                "promql_legend": "out {container_name}"
               }
             }
           ],
@@ -273,12 +291,12 @@
         {
           "id": "panel_ov_hit_ratio",
           "type": "line",
-          "title": "Keyspace & Lua Eval Cache 命中率 (%)",
-          "description": "",
+          "title": "Keyspace & Lua EVALSHA 命中率 (%)",
+          "description": "Keyspace 键点查命中率与 Lua EVALSHA 脚本缓存命中率 (不含直接 EVAL)",
           "queryType": "promql",
           "queries": [
             {
-              "query": "100 * rate(aikv_keyspace_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / (rate(aikv_keyspace_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aikv_keyspace_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "query": "100 * rate(aikv_keyspace_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aikv_keyspace_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aikv_keyspace_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_keyspace_hits_total",
@@ -293,11 +311,11 @@
                 }
               },
               "config": {
-                "promql_legend": "keyspace {{container_name}}"
+                "promql_legend": "keyspace {container_name}"
               }
             },
             {
-              "query": "100 * rate(aikv_eval_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / (rate(aikv_eval_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aikv_eval_cache_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "query": "100 * rate(aikv_eval_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aikv_eval_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aikv_eval_cache_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_eval_cache_hits_total",
@@ -312,7 +330,7 @@
                 }
               },
               "config": {
-                "promql_legend": "lua_eval {{container_name}}"
+                "promql_legend": "lua_evalsha {container_name}"
               }
             }
           ],
@@ -332,7 +350,7 @@
         {
           "id": "panel_ov_mem",
           "type": "line",
-          "title": "进程内存构成 (RSS / BlockCache / Lua, MiB)",
+          "title": "进程内存构成 (RSS / BlockCache / WriteBuffer / Lua, MiB)",
           "description": "",
           "queryType": "promql",
           "queries": [
@@ -352,7 +370,7 @@
                 }
               },
               "config": {
-                "promql_legend": "rss {{container_name}}"
+                "promql_legend": "rss {container_name}"
               }
             },
             {
@@ -371,7 +389,26 @@
                 }
               },
               "config": {
-                "promql_legend": "block_cache {{container_name}}"
+                "promql_legend": "block_cache {container_name}"
+              }
+            },
+            {
+              "query": "aidb_write_buffer_manager_used_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"} / 1048576",
+              "customQuery": true,
+              "fields": {
+                "stream": "aidb_write_buffer_manager_used_bytes",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "wbm {container_name}"
               }
             },
             {
@@ -390,7 +427,7 @@
                 }
               },
               "config": {
-                "promql_legend": "lua {{container_name}}"
+                "promql_legend": "lua {container_name}"
               }
             }
           ],
@@ -429,7 +466,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -468,7 +505,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -485,17 +522,17 @@
           }
         },
         {
-          "id": "panel_ov_inst_ops",
+          "id": "panel_ov_proc_cpu",
           "type": "line",
-          "title": "瞬时 OPS (200ms 滑动窗口, ops/s)",
-          "description": "",
+          "title": "进程 CPU 利用率 (% of 1 core, user / sys)",
+          "description": "基于 aikv_process_cpu_seconds_total 的 15s 进程态 CPU 占用 (单核 100%, 多核可超过 100%)",
           "queryType": "promql",
           "queries": [
             {
-              "query": "aikv_instantaneous_ops_per_sec{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "query": "100 * rate(aikv_process_cpu_seconds_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
-                "stream": "aikv_instantaneous_ops_per_sec",
+                "stream": "aikv_process_cpu_seconds_total",
                 "stream_type": "metrics",
                 "x": [],
                 "y": [],
@@ -507,7 +544,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{mode} {container_name}"
               }
             }
           ],
@@ -520,7 +557,8 @@
           },
           "config": {
             "show_legends": true,
-            "legend_position": "bottom"
+            "legend_position": "bottom",
+            "unit": "percent"
           }
         }
       ]
@@ -537,7 +575,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "topk(15, sum by (container_name, cmd) (rate(aikv_cmd_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])))",
+              "query": "topk(15, sum by (container_name, cmd) (rate(aikv_cmd_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\", cmd=~\"$cmd\"}[15s])))",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_cmd_calls_total",
@@ -552,7 +590,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{cmd}}"
+                "promql_legend": "{container_name} {cmd}"
               }
             }
           ],
@@ -571,12 +609,12 @@
         {
           "id": "panel_cmd_p50",
           "type": "line",
-          "title": "按命令 P50 延迟 (us, 1m 窗口)",
+          "title": "按命令 P50 延迟 (us, 15s 窗口)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "histogram_quantile(0.50, sum by (container_name, cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])))",
+              "query": "histogram_quantile(0.50, sum by (container_name, cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\", cmd=~\"$cmd\"}[15s])))",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_cmd_duration_us_bucket",
@@ -591,7 +629,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{cmd}}"
+                "promql_legend": "{container_name} {cmd}"
               }
             }
           ],
@@ -610,12 +648,12 @@
         {
           "id": "panel_cmd_p99",
           "type": "line",
-          "title": "按命令 P99 延迟 (us, 1m 窗口)",
+          "title": "按命令 P99 延迟 (us, 15s 窗口)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "histogram_quantile(0.99, sum by (container_name, cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])))",
+              "query": "histogram_quantile(0.99, sum by (container_name, cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\", cmd=~\"$cmd\"}[15s])))",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_cmd_duration_us_bucket",
@@ -630,7 +668,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{cmd}}"
+                "promql_legend": "{container_name} {cmd}"
               }
             }
           ],
@@ -649,12 +687,12 @@
         {
           "id": "panel_cmd_p999",
           "type": "line",
-          "title": "按命令 P999 延迟 (us, 1m 窗口)",
+          "title": "按命令 P999 延迟 (us, 15s 窗口)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "histogram_quantile(0.999, sum by (container_name, cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])))",
+              "query": "histogram_quantile(0.999, sum by (container_name, cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\", cmd=~\"$cmd\"}[15s])))",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_cmd_duration_us_bucket",
@@ -669,7 +707,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{cmd}}"
+                "promql_legend": "{container_name} {cmd}"
               }
             }
           ],
@@ -693,7 +731,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (container_name, op) (rate(aidb_db_op_count_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
+              "query": "sum by (container_name, op) (rate(aidb_db_op_count_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_db_op_count_total",
@@ -708,7 +746,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{op}}"
+                "promql_legend": "{container_name} {op}"
               }
             }
           ],
@@ -727,12 +765,12 @@
         {
           "id": "panel_cmd_db_op_p99",
           "type": "line",
-          "title": "AiDb 底层操作 P99 延迟 (us, 1m 窗口)",
+          "title": "AiDb 底层操作 P99 延迟 (us, 15s 窗口)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "histogram_quantile(0.99, sum by (container_name, op, le) (rate(aidb_db_op_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])))",
+              "query": "histogram_quantile(0.99, sum by (container_name, op, le) (rate(aidb_db_op_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])))",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_db_op_duration_us_bucket",
@@ -747,7 +785,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{op}}"
+                "promql_legend": "{container_name} {op}"
               }
             }
           ],
@@ -771,7 +809,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (container_name, kind) (rate(aikv_error_replies_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
+              "query": "sum by (container_name, kind) (rate(aikv_error_replies_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_error_replies_total",
@@ -786,7 +824,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{kind}}"
+                "promql_legend": "{container_name} {kind}"
               }
             }
           ],
@@ -825,7 +863,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -849,7 +887,7 @@
           "queryType": "sql",
           "queries": [
             {
-              "query": "SELECT _timestamp, host_name, instance, cmd, duration_us, argv, client_addr FROM default WHERE event = 'aikv_slowlog' AND ('$host_name' = '.*' OR host_name = '$host_name') ORDER BY _timestamp DESC LIMIT 50",
+              "query": "SELECT _timestamp, host_name, instance, cmd, duration_us, argv, client_addr FROM default WHERE event = 'aikv_slowlog' AND ('$host_name' = '.*' OR host_name = '$host_name') AND ('$cmd' = '.*' OR LOWER(cmd) = LOWER('$cmd')) ORDER BY _timestamp DESC LIMIT 50",
               "customQuery": true,
               "fields": {
                 "stream": "default",
@@ -893,7 +931,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "(rate(aidb_wal_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aidb_flush_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aidb_compaction_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])) / (rate(aidb_logical_write_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "query": "(rate(aidb_wal_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_flush_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_compaction_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])) / (rate(aidb_logical_write_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_logical_write_bytes_total",
@@ -908,11 +946,11 @@
                 }
               },
               "config": {
-                "promql_legend": "total_wa {{container_name}}"
+                "promql_legend": "total_wa {container_name}"
               }
             },
             {
-              "query": "(rate(aidb_flush_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aidb_compaction_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])) / (rate(aidb_logical_write_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "query": "(rate(aidb_flush_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_compaction_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])) / (rate(aidb_logical_write_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_logical_write_bytes_total",
@@ -927,7 +965,7 @@
                 }
               },
               "config": {
-                "promql_legend": "lsm_wa {{container_name}}"
+                "promql_legend": "lsm_wa {container_name}"
               }
             }
           ],
@@ -951,7 +989,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "rate(aidb_logical_write_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
+              "query": "rate(aidb_logical_write_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_logical_write_bytes_total",
@@ -966,11 +1004,11 @@
                 }
               },
               "config": {
-                "promql_legend": "logical {{container_name}}"
+                "promql_legend": "logical {container_name}"
               }
             },
             {
-              "query": "rate(aidb_wal_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
+              "query": "rate(aidb_wal_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_wal_written_bytes_total",
@@ -985,11 +1023,11 @@
                 }
               },
               "config": {
-                "promql_legend": "wal {{container_name}}"
+                "promql_legend": "wal {container_name}"
               }
             },
             {
-              "query": "rate(aidb_flush_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
+              "query": "rate(aidb_flush_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_flush_written_bytes_total",
@@ -1004,11 +1042,11 @@
                 }
               },
               "config": {
-                "promql_legend": "flush {{container_name}}"
+                "promql_legend": "flush {container_name}"
               }
             },
             {
-              "query": "rate(aidb_compaction_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
+              "query": "rate(aidb_compaction_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_compaction_written_bytes_total",
@@ -1023,11 +1061,11 @@
                 }
               },
               "config": {
-                "promql_legend": "compact_w {{container_name}}"
+                "promql_legend": "compact_w {container_name}"
               }
             },
             {
-              "query": "rate(aidb_compaction_read_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
+              "query": "rate(aidb_compaction_read_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_compaction_read_bytes_total",
@@ -1042,7 +1080,7 @@
                 }
               },
               "config": {
-                "promql_legend": "compact_r {{container_name}}"
+                "promql_legend": "compact_r {container_name}"
               }
             }
           ],
@@ -1066,7 +1104,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (container_name, kind) (rate(aidb_write_stall_count_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
+              "query": "sum by (container_name, kind) (rate(aidb_write_stall_count_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_write_stall_count_total",
@@ -1081,11 +1119,11 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{kind}}"
+                "promql_legend": "{container_name} {kind}"
               }
             },
             {
-              "query": "rate(aidb_write_stall_no_slowdown_rejects_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "query": "rate(aidb_write_stall_no_slowdown_rejects_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_write_stall_no_slowdown_rejects_total",
@@ -1100,7 +1138,7 @@
                 }
               },
               "config": {
-                "promql_legend": "no_slowdown_reject {{container_name}}"
+                "promql_legend": "no_slowdown_reject {container_name}"
               }
             }
           ],
@@ -1119,12 +1157,12 @@
         {
           "id": "panel_db_stall_dur",
           "type": "line",
-          "title": "Write Stall P99 耗时 (us, 1m 窗口)",
+          "title": "Write Stall P99 耗时 (us, 15s 窗口)",
           "description": "",
           "queryType": "promql",
           "queries": [
             {
-              "query": "histogram_quantile(0.99, sum by (container_name, kind, le) (rate(aidb_write_stall_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])))",
+              "query": "histogram_quantile(0.99, sum by (container_name, kind, le) (rate(aidb_write_stall_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])))",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_write_stall_duration_us_bucket",
@@ -1139,7 +1177,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{kind}}"
+                "promql_legend": "{container_name} {kind}"
               }
             }
           ],
@@ -1163,7 +1201,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "rate(aidb_write_stall_delayed_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1048576",
+              "query": "rate(aidb_write_stall_delayed_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_write_stall_delayed_bytes_total",
@@ -1178,7 +1216,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}}"
+                "promql_legend": "{container_name}"
               }
             }
           ],
@@ -1202,7 +1240,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "100 * rate(aidb_block_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / (rate(aidb_block_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aidb_block_cache_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "query": "100 * rate(aidb_block_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aidb_block_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_block_cache_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_block_cache_hits_total",
@@ -1217,11 +1255,11 @@
                 }
               },
               "config": {
-                "promql_legend": "total {{container_name}}"
+                "promql_legend": "total {container_name}"
               }
             },
             {
-              "query": "100 * rate(aidb_block_cache_high_pri_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / (rate(aidb_block_cache_high_pri_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aidb_block_cache_high_pri_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "query": "100 * rate(aidb_block_cache_high_pri_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aidb_block_cache_high_pri_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_block_cache_high_pri_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_block_cache_high_pri_hits_total",
@@ -1236,11 +1274,11 @@
                 }
               },
               "config": {
-                "promql_legend": "high_pri {{container_name}}"
+                "promql_legend": "high_pri {container_name}"
               }
             },
             {
-              "query": "100 * rate(aidb_block_cache_data_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / (rate(aidb_block_cache_data_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aidb_block_cache_data_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "query": "100 * rate(aidb_block_cache_data_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aidb_block_cache_data_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_block_cache_data_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_block_cache_data_hits_total",
@@ -1255,7 +1293,7 @@
                 }
               },
               "config": {
-                "promql_legend": "data {{container_name}}"
+                "promql_legend": "data {container_name}"
               }
             }
           ],
@@ -1280,7 +1318,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "rate(aidb_block_cache_evictions_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "query": "rate(aidb_block_cache_evictions_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_block_cache_evictions_total",
@@ -1295,7 +1333,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}}"
+                "promql_legend": "{container_name}"
               }
             }
           ],
@@ -1319,7 +1357,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "100 * rate(aidb_table_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / (rate(aidb_table_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aidb_table_cache_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "query": "100 * rate(aidb_table_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aidb_table_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_table_cache_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_table_cache_hits_total",
@@ -1334,11 +1372,11 @@
                 }
               },
               "config": {
-                "promql_legend": "table_hit% {{container_name}}"
+                "promql_legend": "table_hit% {container_name}"
               }
             },
             {
-              "query": "100 * rate(aidb_bloom_useful_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / (rate(aidb_bloom_useful_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + rate(aidb_bloom_false_positive_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "query": "100 * rate(aidb_bloom_useful_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aidb_bloom_useful_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_bloom_false_positive_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_bloom_useful_total",
@@ -1353,7 +1391,7 @@
                 }
               },
               "config": {
-                "promql_legend": "bloom_useful% {{container_name}}"
+                "promql_legend": "bloom_useful% {container_name}"
               }
             }
           ],
@@ -1393,7 +1431,7 @@
                 }
               },
               "config": {
-                "promql_legend": "memtable({{kind}}) {{container_name}}"
+                "promql_legend": "memtable({kind}) {container_name}"
               }
             },
             {
@@ -1412,7 +1450,7 @@
                 }
               },
               "config": {
-                "promql_legend": "wbm {{container_name}}"
+                "promql_legend": "wbm {container_name}"
               }
             }
           ],
@@ -1451,7 +1489,7 @@
                 }
               },
               "config": {
-                "promql_legend": "imm_cnt {{container_name}}"
+                "promql_legend": "imm_cnt {container_name}"
               }
             },
             {
@@ -1470,7 +1508,7 @@
                 }
               },
               "config": {
-                "promql_legend": "snapshots {{container_name}}"
+                "promql_legend": "snapshots {container_name}"
               }
             }
           ],
@@ -1509,7 +1547,7 @@
                 }
               },
               "config": {
-                "promql_legend": "run_flush {{container_name}}"
+                "promql_legend": "run_flush {container_name}"
               }
             },
             {
@@ -1528,7 +1566,7 @@
                 }
               },
               "config": {
-                "promql_legend": "run_compact {{container_name}}"
+                "promql_legend": "run_compact {container_name}"
               }
             }
           ],
@@ -1552,7 +1590,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "rate(aidb_flushes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "query": "rate(aidb_flushes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_flushes_total",
@@ -1567,11 +1605,11 @@
                 }
               },
               "config": {
-                "promql_legend": "flush/s {{container_name}}"
+                "promql_legend": "flush/s {container_name}"
               }
             },
             {
-              "query": "rate(aidb_compactions_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "query": "rate(aidb_compactions_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_compactions_total",
@@ -1586,11 +1624,11 @@
                 }
               },
               "config": {
-                "promql_legend": "compact/s {{container_name}}"
+                "promql_legend": "compact/s {container_name}"
               }
             },
             {
-              "query": "rate(aidb_tombstone_compactions_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "query": "rate(aidb_tombstone_compactions_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_tombstone_compactions_total",
@@ -1605,11 +1643,11 @@
                 }
               },
               "config": {
-                "promql_legend": "tombstone/s {{container_name}}"
+                "promql_legend": "tombstone/s {container_name}"
               }
             },
             {
-              "query": "rate(aidb_trivial_moves_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "query": "rate(aidb_trivial_moves_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
                 "stream": "aidb_trivial_moves_total",
@@ -1624,7 +1662,7 @@
                 }
               },
               "config": {
-                "promql_legend": "trivial_move/s {{container_name}}"
+                "promql_legend": "trivial_move/s {container_name}"
               }
             }
           ],
@@ -1663,7 +1701,7 @@
                 }
               },
               "config": {
-                "promql_legend": "sst {{container_name}} {{cf}}"
+                "promql_legend": "sst {container_name} {cf}"
               }
             },
             {
@@ -1682,7 +1720,7 @@
                 }
               },
               "config": {
-                "promql_legend": "pending {{container_name}} {{cf}}"
+                "promql_legend": "pending {container_name} {cf}"
               }
             }
           ],
@@ -1721,7 +1759,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{cf}} {{level}}"
+                "promql_legend": "{container_name} {cf} {level}"
               }
             }
           ],
@@ -1766,7 +1804,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -1791,7 +1829,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "rate(container_cpu_throttling_data_throttled_periods{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "query": "rate(container_cpu_throttling_data_throttled_periods{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
                 "stream": "container_cpu_throttling_data_throttled_periods",
@@ -1806,7 +1844,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -1830,7 +1868,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "rate(container_cpu_throttling_data_throttled_time{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / 1000000",
+              "query": "rate(container_cpu_throttling_data_throttled_time{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / 1000000",
               "customQuery": true,
               "fields": {
                 "stream": "container_cpu_throttling_data_throttled_time",
@@ -1845,7 +1883,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -1884,7 +1922,7 @@
                 }
               },
               "config": {
-                "promql_legend": "used {{host_name}}/{{container_name}}"
+                "promql_legend": "used {host_name}/{container_name}"
               }
             },
             {
@@ -1903,7 +1941,7 @@
                 }
               },
               "config": {
-                "promql_legend": "limit {{host_name}}/{{container_name}}"
+                "promql_legend": "limit {host_name}/{container_name}"
               }
             }
           ],
@@ -1942,7 +1980,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -1982,7 +2020,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -2006,7 +2044,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (host_name, container_name, operation) (rate(container_blockio_io_service_bytes_recursive{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])) / 1048576",
+              "query": "sum by (host_name, container_name, operation) (rate(container_blockio_io_service_bytes_recursive{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "container_blockio_io_service_bytes_recursive",
@@ -2021,7 +2059,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}} {{operation}}"
+                "promql_legend": "{host_name}/{container_name} {operation}"
               }
             }
           ],
@@ -2051,7 +2089,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "100 * (1 - sum by (host_name) (rate(system_cpu_time{host_name=~\"$host_name\", state=\"idle\"}[1m])) / sum by (host_name) (rate(system_cpu_time{host_name=~\"$host_name\"}[1m])))",
+              "query": "100 * (1 - sum by (host_name) (rate(system_cpu_time{host_name=~\"$host_name\", state=\"idle\"}[15s])) / sum by (host_name) (rate(system_cpu_time{host_name=~\"$host_name\"}[15s])))",
               "customQuery": true,
               "fields": {
                 "stream": "system_cpu_time",
@@ -2066,7 +2104,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}"
+                "promql_legend": "{host_name}"
               }
             }
           ],
@@ -2091,7 +2129,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "100 * sum by (host_name, state) (rate(system_cpu_time{host_name=~\"$host_name\", state!=\"idle\"}[1m])) / on(host_name) group_left sum by (host_name) (rate(system_cpu_time{host_name=~\"$host_name\"}[1m]))",
+              "query": "100 * sum by (host_name, state) (rate(system_cpu_time{host_name=~\"$host_name\", state!=\"idle\"}[15s])) / on(host_name) group_left sum by (host_name) (rate(system_cpu_time{host_name=~\"$host_name\"}[15s]))",
               "customQuery": true,
               "fields": {
                 "stream": "system_cpu_time",
@@ -2106,7 +2144,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}} {{state}}"
+                "promql_legend": "{host_name} {state}"
               }
             }
           ],
@@ -2146,7 +2184,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}} 1m"
+                "promql_legend": "{host_name} 1m"
               }
             },
             {
@@ -2165,7 +2203,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}} 5m"
+                "promql_legend": "{host_name} 5m"
               }
             },
             {
@@ -2184,7 +2222,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}} 15m"
+                "promql_legend": "{host_name} 15m"
               }
             }
           ],
@@ -2223,7 +2261,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}} {{state}}"
+                "promql_legend": "{host_name} {state}"
               }
             }
           ],
@@ -2247,7 +2285,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (host_name, device, direction) (rate(system_disk_io{host_name=~\"$host_name\"}[1m])) / 1048576",
+              "query": "sum by (host_name, device, direction) (rate(system_disk_io{host_name=~\"$host_name\"}[15s])) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "system_disk_io",
@@ -2262,7 +2300,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}} {{device}} {{direction}}"
+                "promql_legend": "{host_name} {device} {direction}"
               }
             }
           ],
@@ -2286,7 +2324,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (host_name, device, direction) (rate(system_disk_operations{host_name=~\"$host_name\"}[1m]))",
+              "query": "sum by (host_name, device, direction) (rate(system_disk_operations{host_name=~\"$host_name\"}[15s]))",
               "customQuery": true,
               "fields": {
                 "stream": "system_disk_operations",
@@ -2301,7 +2339,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}} {{device}} {{direction}}"
+                "promql_legend": "{host_name} {device} {direction}"
               }
             }
           ],
@@ -2325,7 +2363,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (host_name, device) (rate(system_disk_io_time{host_name=~\"$host_name\"}[1m]))",
+              "query": "sum by (host_name, device) (rate(system_disk_io_time{host_name=~\"$host_name\"}[15s]))",
               "customQuery": true,
               "fields": {
                 "stream": "system_disk_io_time",
@@ -2340,7 +2378,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}} {{device}}"
+                "promql_legend": "{host_name} {device}"
               }
             }
           ],
@@ -2379,7 +2417,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}} {{mountpoint}} {{state}}"
+                "promql_legend": "{host_name} {mountpoint} {state}"
               }
             }
           ],
@@ -2403,7 +2441,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (host_name, device, direction) (rate(system_network_io{host_name=~\"$host_name\", device!=\"lo\"}[1m])) / 1048576",
+              "query": "sum by (host_name, device, direction) (rate(system_network_io{host_name=~\"$host_name\", device!=\"lo\"}[15s])) / 1048576",
               "customQuery": true,
               "fields": {
                 "stream": "system_network_io",
@@ -2418,7 +2456,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}} {{device}} {{direction}}"
+                "promql_legend": "{host_name} {device} {direction}"
               }
             }
           ],
@@ -2442,7 +2480,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (host_name, device, direction) (rate(system_network_packets{host_name=~\"$host_name\", device!=\"lo\"}[1m]))",
+              "query": "sum by (host_name, device, direction) (rate(system_network_packets{host_name=~\"$host_name\", device!=\"lo\"}[15s]))",
               "customQuery": true,
               "fields": {
                 "stream": "system_network_packets",
@@ -2457,7 +2495,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}} {{device}} {{direction}}"
+                "promql_legend": "{host_name} {device} {direction}"
               }
             }
           ],
@@ -2481,7 +2519,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (host_name, device, direction) (rate(system_network_dropped{host_name=~\"$host_name\", device!=\"lo\"}[1m]))",
+              "query": "sum by (host_name, device, direction) (rate(system_network_dropped{host_name=~\"$host_name\", device!=\"lo\"}[15s]))",
               "customQuery": true,
               "fields": {
                 "stream": "system_network_dropped",
@@ -2496,7 +2534,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}} {{device}} {{direction}}"
+                "promql_legend": "{host_name} {device} {direction}"
               }
             }
           ],
@@ -2541,7 +2579,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -2580,7 +2618,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{host_name}}/{{container_name}}"
+                "promql_legend": "{host_name}/{container_name}"
               }
             }
           ],
@@ -2619,7 +2657,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}} {{role}}"
+                "promql_legend": "{container_name} {role}"
               }
             }
           ],
@@ -2643,7 +2681,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "sum by (container_name, type) (rate(aikv_redirect_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]))",
+              "query": "sum by (container_name, type) (rate(aikv_redirect_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_redirect_total",
@@ -2658,11 +2696,11 @@
                 }
               },
               "config": {
-                "promql_legend": "redir {{type}} {{container_name}}"
+                "promql_legend": "redir {type} {container_name}"
               }
             },
             {
-              "query": "rate(aikv_cross_slot_rejects_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "query": "rate(aikv_cross_slot_rejects_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_cross_slot_rejects_total",
@@ -2677,7 +2715,7 @@
                 }
               },
               "config": {
-                "promql_legend": "cross_slot {{container_name}}"
+                "promql_legend": "cross_slot {container_name}"
               }
             }
           ],
@@ -2716,7 +2754,7 @@
                 }
               },
               "config": {
-                "promql_legend": "migration {{container_name}}"
+                "promql_legend": "migration {container_name}"
               }
             },
             {
@@ -2735,7 +2773,7 @@
                 }
               },
               "config": {
-                "promql_legend": "pending_chg {{container_name}}"
+                "promql_legend": "pending_chg {container_name}"
               }
             }
           ],
@@ -2759,7 +2797,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "rate(aikv_cluster_batcher_flushes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "query": "rate(aikv_cluster_batcher_flushes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_cluster_batcher_flushes_total",
@@ -2774,11 +2812,11 @@
                 }
               },
               "config": {
-                "promql_legend": "flushes/s {{container_name}}"
+                "promql_legend": "flushes/s {container_name}"
               }
             },
             {
-              "query": "rate(aikv_cluster_batcher_entries_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m])",
+              "query": "rate(aikv_cluster_batcher_entries_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_cluster_batcher_entries_total",
@@ -2793,7 +2831,7 @@
                 }
               },
               "config": {
-                "promql_legend": "entries/s {{container_name}}"
+                "promql_legend": "entries/s {container_name}"
               }
             }
           ],
@@ -2817,7 +2855,7 @@
           "queryType": "promql",
           "queries": [
             {
-              "query": "rate(aikv_cluster_batcher_entries_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) / (rate(aikv_cluster_batcher_flushes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[1m]) + 1e-9)",
+              "query": "rate(aikv_cluster_batcher_entries_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aikv_cluster_batcher_flushes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
               "customQuery": true,
               "fields": {
                 "stream": "aikv_cluster_batcher_entries_total",
@@ -2832,7 +2870,7 @@
                 }
               },
               "config": {
-                "promql_legend": "{{container_name}}"
+                "promql_legend": "{container_name}"
               }
             }
           ],
@@ -2871,7 +2909,7 @@
                 }
               },
               "config": {
-                "promql_legend": "sst {{container_name}}"
+                "promql_legend": "sst {container_name}"
               }
             },
             {
@@ -2890,7 +2928,7 @@
                 }
               },
               "config": {
-                "promql_legend": "memtable {{container_name}}"
+                "promql_legend": "memtable {container_name}"
               }
             }
           ],
