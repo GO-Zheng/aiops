@@ -17,6 +17,7 @@ aiops/
 ├── databases/
 │   └── aikv/                    # AiKv 单机与 N 节点集群模板 (见 databases/aikv/README.md)
 └── monitoring/
+    ├── grafana/                 # Grafana 独立可视化前端与 6-Row 仪表盘 (见 monitoring/grafana/README.md)
     └── openobserve/             # OpenObserve 服务端与 OTel HostMetrics 采集栈 (见 monitoring/openobserve/README.md)
 ```
 

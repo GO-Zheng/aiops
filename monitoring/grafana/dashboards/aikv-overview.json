@@ -1,0 +1,3930 @@
+{
+  "uid": "aikv-overview",
+  "title": "AiKv 监控总览",
+  "description": "AiKv 数据库流量, 命令延迟, AiDb 存储引擎, 容器 cgroup, 宿主机资源与集群 Raft 6-Row 监控面板 (OpenObserve Prometheus 数据源)",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "host_name",
+        "label": "Host Name",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "openobserve-prom"
+        },
+        "definition": "label_values(system_cpu_load_average_1m, host_name)",
+        "query": {
+          "query": "label_values(system_cpu_load_average_1m, host_name)",
+          "qryType": 1
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "container_name",
+        "label": "Container Name",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "openobserve-prom"
+        },
+        "definition": "label_values(container_cpu_utilization{host_name=~\"$host_name\"}, container_name)",
+        "query": {
+          "query": "label_values(container_cpu_utilization{host_name=~\"$host_name\"}, container_name)",
+          "qryType": 1
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "cmd",
+        "label": "Command",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "openobserve-prom"
+        },
+        "definition": "label_values(aikv_cmd_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}, cmd)",
+        "query": {
+          "query": "label_values(aikv_cmd_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}, cmd)",
+          "qryType": 1
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "总览与流量",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "总命令吞吐 (ops/s)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aikv_commands_processed_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
+          "legendFormat": "",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "当前活跃连接",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aikv_connected_clients{host_name=~\"$host_name\", container_name=~\"$container_name\"})",
+          "legendFormat": "",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "进程 RSS 总内存",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aikv_memory_rss_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"})",
+          "legendFormat": "",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "AiDb 后台致命错误",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "max(aidb_background_errors{host_name=~\"$host_name\", container_name=~\"$container_name\"})",
+          "legendFormat": "",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "命令吞吐速率 (ops/s)",
+      "description": "基于 aikv_commands_processed_total 的 15s 滑动平均命令吞吐速率",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (host_name, container_name) (rate(aikv_commands_processed_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
+          "legendFormat": "{{host_name}}/{{container_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "失败命令速率 (err/s)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (host_name, container_name) (rate(aikv_cmd_failed_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
+          "legendFormat": "{{host_name}}/{{container_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "活跃连接数",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aikv_connected_clients{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+          "legendFormat": "{{host_name}}/{{container_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "连接建立与拒绝速率 (/s)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(aikv_connections_received_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+          "legendFormat": "received {{container_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(aikv_connections_rejected_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+          "legendFormat": "rejected {{container_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "cps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "网络收发带宽",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(aikv_net_input_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+          "legendFormat": "in {{container_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(aikv_net_output_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+          "legendFormat": "out {{container_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Keyspace & Lua EVALSHA 命中率 (%)",
+      "description": "Keyspace 键点查命中率与 Lua EVALSHA 脚本缓存命中率 (不含直接 EVAL)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * rate(aikv_keyspace_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aikv_keyspace_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aikv_keyspace_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
+          "legendFormat": "keyspace {{container_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * rate(aikv_eval_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aikv_eval_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aikv_eval_cache_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
+          "legendFormat": "lua_evalsha {{container_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "进程内存构成 (RSS / BlockCache / WriteBuffer / Lua)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aikv_memory_rss_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+          "legendFormat": "rss {{container_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_block_cache_usage_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+          "legendFormat": "block_cache {{container_name}}",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_write_buffer_manager_used_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+          "legendFormat": "wbm {{container_name}}",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aikv_memory_lua_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+          "legendFormat": "lua {{container_name}}",
+          "range": true,
+          "refId": "D"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "实例运行时间 (Uptime)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 29,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aikv_uptime_seconds{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+          "legendFormat": "{{host_name}}/{{container_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "进程 CPU 利用率 (% of 1 core, user / sys)",
+      "description": "基于 aikv_process_cpu_seconds_total 的 15s 进程态 CPU 占用",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * rate(aikv_process_cpu_seconds_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+          "legendFormat": "{{mode}} {{container_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "瞬时 OPS (200ms 滑动窗口)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 37,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aikv_instantaneous_ops_per_sec{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+          "legendFormat": "{{host_name}}/{{container_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "row",
+      "title": "命令与延迟",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Top 15 命令 QPS (ops/s)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "topk(15, sum by (container_name, cmd) (rate(aikv_cmd_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\", cmd=~\"$cmd\"}[15s])))",
+          "legendFormat": "{{container_name}} {{cmd}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "按命令 P50 延迟 (15s 窗口)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 46,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.50, sum by (container_name, cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\", cmd=~\"$cmd\"}[15s])))",
+          "legendFormat": "{{container_name}} {{cmd}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "按命令 P99 延迟 (15s 窗口)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (container_name, cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\", cmd=~\"$cmd\"}[15s])))",
+          "legendFormat": "{{container_name}} {{cmd}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "按命令 P999 延迟 (15s 窗口)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 54,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.999, sum by (container_name, cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\", cmd=~\"$cmd\"}[15s])))",
+          "legendFormat": "{{container_name}} {{cmd}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "AiDb 底层操作 QPS (/s)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 62,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (container_name, op) (rate(aidb_db_op_count_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
+          "legendFormat": "{{container_name}} {{op}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "AiDb 底层操作 P99 延迟 (15s 窗口)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 62,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (container_name, op, le) (rate(aidb_db_op_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])))",
+          "legendFormat": "{{container_name}} {{op}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "错误分类速率 (/s)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 70,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (container_name, kind) (rate(aikv_error_replies_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
+          "legendFormat": "{{container_name}} {{kind}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "SlowLog 环形缓冲条数",
+      "description": "慢日志 JSON 明细请在 OpenObserve 5080 Web UI (event='aikv_slowlog') 检索",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 70,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aikv_slowlog_entries{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+          "legendFormat": "{{host_name}}/{{container_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 39,
+      "type": "row",
+      "title": "AiDb 存储引擎",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 78,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 25,
+          "type": "timeseries",
+          "title": "实时写放大倍数 (总 WA & LSM WA)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 79,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "(rate(aidb_wal_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_flush_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_compaction_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])) / (rate(aidb_logical_write_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
+              "legendFormat": "total_wa {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "(rate(aidb_flush_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_compaction_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])) / (rate(aidb_logical_write_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
+              "legendFormat": "lsm_wa {{container_name}}",
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 26,
+          "type": "timeseries",
+          "title": "写入与压实带宽拆解",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 79,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_logical_write_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "logical {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_wal_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "wal {{container_name}}",
+              "range": true,
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_flush_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "flush {{container_name}}",
+              "range": true,
+              "refId": "C"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_compaction_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "compact_w {{container_name}}",
+              "range": true,
+              "refId": "D"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_compaction_read_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "compact_r {{container_name}}",
+              "range": true,
+              "refId": "E"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 27,
+          "type": "timeseries",
+          "title": "Write Stall 触发与拒绝速率 (/s)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 87,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "sum by (container_name, kind) (rate(aidb_write_stall_count_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
+              "legendFormat": "{{container_name}} {{kind}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_write_stall_no_slowdown_rejects_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "no_slowdown_reject {{container_name}}",
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 28,
+          "type": "timeseries",
+          "title": "Write Stall P99 耗时 (15s 窗口)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 87,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "histogram_quantile(0.99, sum by (container_name, kind, le) (rate(aidb_write_stall_duration_us_bucket{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])))",
+              "legendFormat": "{{container_name}} {{kind}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "µs",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 29,
+          "type": "timeseries",
+          "title": "Write Stall 限流延迟写入带宽",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 95,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_write_stall_delayed_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "{{container_name}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 30,
+          "type": "timeseries",
+          "title": "BlockCache 分层命中率 (%)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 95,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "100 * rate(aidb_block_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aidb_block_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_block_cache_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
+              "legendFormat": "total {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "100 * rate(aidb_block_cache_high_pri_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aidb_block_cache_high_pri_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_block_cache_high_pri_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
+              "legendFormat": "high_pri {{container_name}}",
+              "range": true,
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "100 * rate(aidb_block_cache_data_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aidb_block_cache_data_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_block_cache_data_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
+              "legendFormat": "data {{container_name}}",
+              "range": true,
+              "refId": "C"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 31,
+          "type": "timeseries",
+          "title": "BlockCache 淘汰速率 (/s)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 103,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_block_cache_evictions_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "{{container_name}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 32,
+          "type": "timeseries",
+          "title": "TableCache 命中率 & Bloom 有效率 (%)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 103,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "100 * rate(aidb_table_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aidb_table_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_table_cache_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
+              "legendFormat": "table_hit% {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "100 * rate(aidb_bloom_useful_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aidb_bloom_useful_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aidb_bloom_false_positive_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
+              "legendFormat": "bloom_useful% {{container_name}}",
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 33,
+          "type": "timeseries",
+          "title": "MemTable & WriteBuffer 内存用量",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 111,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_memtable_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "memtable({{kind}}) {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_write_buffer_manager_used_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "wbm {{container_name}}",
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 34,
+          "type": "timeseries",
+          "title": "Immutable MemTable, Snapshot 与 TableCache 句柄数",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 111,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_immutable_memtables{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "imm_cnt {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_snapshots{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "snapshots {{container_name}}",
+              "range": true,
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_table_cache_entries{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "table_cache_entries {{container_name}}",
+              "range": true,
+              "refId": "C"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 35,
+          "type": "timeseries",
+          "title": "后台 Flush & Compaction 运行中并发数",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 119,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_running_flushes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "run_flush {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_running_compactions{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "run_compact {{container_name}}",
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 36,
+          "type": "timeseries",
+          "title": "后台任务完成速率 (/s)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 119,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_flushes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "flush/s {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_compactions_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "compact/s {{container_name}}",
+              "range": true,
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_tombstone_compactions_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "tombstone/s {{container_name}}",
+              "range": true,
+              "refId": "C"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_periodic_compactions_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "periodic/s {{container_name}}",
+              "range": true,
+              "refId": "D"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_trivial_moves_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "trivial_move/s {{container_name}}",
+              "range": true,
+              "refId": "E"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 37,
+          "type": "timeseries",
+          "title": "各 CF SST 总量与 Pending Compaction",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 127,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_cf_sst_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "sst {{container_name}} {{cf}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_cf_pending_compaction_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "pending {{container_name}} {{cf}}",
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 38,
+          "type": "timeseries",
+          "title": "各 CF 层级文件数",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 127,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_cf_level_files{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "{{container_name}} {{cf}} {{level}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "type": "row",
+      "title": "容器与 cgroup",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 79,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 40,
+          "type": "timeseries",
+          "title": "容器 CPU 利用率 (%)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 80,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "container_cpu_utilization{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "{{host_name}}/{{container_name}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 41,
+          "type": "timeseries",
+          "title": "CPU Throttling 限流周期速率 (/s)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 80,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(container_cpu_throttling_data_throttled_periods{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "{{host_name}}/{{container_name}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 42,
+          "type": "timeseries",
+          "title": "CPU Throttling 限流耗时 (ms/s)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 88,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(container_cpu_throttling_data_throttled_time{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / 1000000",
+              "legendFormat": "{{host_name}}/{{container_name}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 43,
+          "type": "timeseries",
+          "title": "容器内存用量 vs Limit",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 88,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "container_memory_usage_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "used {{host_name}}/{{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "container_memory_usage_limit{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "limit {{host_name}}/{{container_name}}",
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 44,
+          "type": "timeseries",
+          "title": "容器内存使用占比 (%)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 96,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "container_memory_percent{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "{{host_name}}/{{container_name}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 45,
+          "type": "timeseries",
+          "title": "容器 Page Cache (memory.file)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 96,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "container_memory_file{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "{{host_name}}/{{container_name}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 46,
+          "type": "timeseries",
+          "title": "容器块设备读写速率",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 104,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "sum by (host_name, container_name, operation) (rate(container_blockio_io_service_bytes_recursive{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
+              "legendFormat": "{{host_name}}/{{container_name}} {{operation}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 59,
+      "type": "row",
+      "title": "宿主机资源",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 80,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 48,
+          "type": "timeseries",
+          "title": "CPU 总利用率 (%)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 81,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "100 * (1 - sum by (host_name) (rate(system_cpu_time{host_name=~\"$host_name\", state=\"idle\"}[15s])) / sum by (host_name) (rate(system_cpu_time{host_name=~\"$host_name\"}[15s])))",
+              "legendFormat": "{{host_name}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 49,
+          "type": "timeseries",
+          "title": "CPU 分项拆解 (%)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 81,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "100 * sum by (host_name, state) (rate(system_cpu_time{host_name=~\"$host_name\", state!=\"idle\"}[15s])) / on(host_name) group_left sum by (host_name) (rate(system_cpu_time{host_name=~\"$host_name\"}[15s]))",
+              "legendFormat": "{{host_name}} {{state}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 50,
+          "type": "timeseries",
+          "title": "系统负载 (Load 1m / 5m / 15m)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 89,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "system_cpu_load_average_1m{host_name=~\"$host_name\"}",
+              "legendFormat": "{{host_name}} 1m",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "system_cpu_load_average_5m{host_name=~\"$host_name\"}",
+              "legendFormat": "{{host_name}} 5m",
+              "range": true,
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "system_cpu_load_average_15m{host_name=~\"$host_name\"}",
+              "legendFormat": "{{host_name}} 15m",
+              "range": true,
+              "refId": "C"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 51,
+          "type": "timeseries",
+          "title": "内存分布",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 89,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "sum by (host_name, state) (system_memory_usage{host_name=~\"$host_name\"})",
+              "legendFormat": "{{host_name}} {{state}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 52,
+          "type": "timeseries",
+          "title": "磁盘读写吞吐",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 97,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "sum by (host_name, device, direction) (rate(system_disk_io{host_name=~\"$host_name\"}[15s]))",
+              "legendFormat": "{{host_name}} {{device}} {{direction}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 53,
+          "type": "timeseries",
+          "title": "磁盘 IOPS",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 97,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "sum by (host_name, device, direction) (rate(system_disk_operations{host_name=~\"$host_name\"}[15s]))",
+              "legendFormat": "{{host_name}} {{device}} {{direction}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "iops",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 54,
+          "type": "timeseries",
+          "title": "磁盘 I/O 忙碌度 (s/s)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 105,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "sum by (host_name, device) (rate(system_disk_io_time{host_name=~\"$host_name\"}[15s]))",
+              "legendFormat": "{{host_name}} {{device}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 55,
+          "type": "timeseries",
+          "title": "文件系统用量",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 105,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "sum by (host_name, mountpoint, state) (system_filesystem_usage{host_name=~\"$host_name\"})",
+              "legendFormat": "{{host_name}} {{mountpoint}} {{state}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 56,
+          "type": "timeseries",
+          "title": "网络吞吐 (排除 lo)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 113,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "sum by (host_name, device, direction) (rate(system_network_io{host_name=~\"$host_name\", device!=\"lo\"}[15s]))",
+              "legendFormat": "{{host_name}} {{device}} {{direction}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "Bps",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 57,
+          "type": "timeseries",
+          "title": "网络包速率 (pps, 排除 lo)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 113,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "sum by (host_name, device, direction) (rate(system_network_packets{host_name=~\"$host_name\", device!=\"lo\"}[15s]))",
+              "legendFormat": "{{host_name}} {{device}} {{direction}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "pps",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 58,
+          "type": "timeseries",
+          "title": "网络丢包速率 (drop/s, 排除 lo)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 121,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "sum by (host_name, device, direction) (rate(system_network_dropped{host_name=~\"$host_name\", device!=\"lo\"}[15s]))",
+              "legendFormat": "{{host_name}} {{device}} {{direction}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "pps",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 68,
+      "type": "row",
+      "title": "集群与 Raft",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 81,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 60,
+          "type": "timeseries",
+          "title": "MetaRaft Leader 状态 (1=Leader)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 82,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aikv_cluster_meta_raft_is_leader{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "{{host_name}}/{{container_name}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 61,
+          "type": "timeseries",
+          "title": "集群 Route Version",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 82,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aikv_cluster_route_version{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "{{host_name}}/{{container_name}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 62,
+          "type": "timeseries",
+          "title": "MultiRaft Group 分布 (total / leader / follower)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 90,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aikv_cluster_groups{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "{{container_name}} {{role}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 63,
+          "type": "timeseries",
+          "title": "集群重定向与跨槽拒绝 (/s)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 90,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "sum by (container_name, type) (rate(aikv_redirect_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
+              "legendFormat": "redir {{type}} {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aikv_cross_slot_rejects_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "cross_slot {{container_name}}",
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 64,
+          "type": "timeseries",
+          "title": "迁移活跃状态与待处理成员变更",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 98,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aikv_cluster_migration_active{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "migration {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aikv_cluster_pending_membership_changes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "pending_chg {{container_name}}",
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 65,
+          "type": "timeseries",
+          "title": "Raft AppendBatcher 速率 (/s) 与平均批大小",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 98,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aikv_cluster_batcher_flushes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "flushes/s {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aikv_cluster_batcher_entries_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "entries/s {{container_name}}",
+              "range": true,
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aikv_cluster_batcher_entries_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aikv_cluster_batcher_flushes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
+              "legendFormat": "batch_size {{container_name}}",
+              "range": true,
+              "refId": "C"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 66,
+          "type": "timeseries",
+          "title": "RaftLogDB 存储与内存占用",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 106,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_raft_log_sst_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "sst {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_raft_log_memtable_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "memtable {{container_name}}",
+              "range": true,
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_raft_log_block_cache_usage_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "block_cache {{container_name}}",
+              "range": true,
+              "refId": "C"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "aidb_raft_log_write_buffer_used_bytes{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
+              "legendFormat": "wbm {{container_name}}",
+              "range": true,
+              "refId": "D"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 67,
+          "type": "timeseries",
+          "title": "RaftLogDB WAL 写入带宽 & Write Stall (/s)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 106,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_raft_log_wal_written_bytes_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "wal_bps {{container_name}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "openobserve-prom"
+              },
+              "editorMode": "code",
+              "expr": "rate(aidb_raft_log_write_stall_count_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+              "legendFormat": "stall/s {{container_name}}",
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineInterpolation": "linear",
+                "lineWidth": 1.5,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

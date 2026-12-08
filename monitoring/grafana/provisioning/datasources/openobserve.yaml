@@ -1,0 +1,17 @@
+apiVersion: 1
+
+datasources:
+  - name: OpenObserve-Prometheus
+    uid: openobserve-prom
+    type: prometheus
+    access: proxy
+    url: ${OPENOBSERVE_PROMETHEUS_URL}
+    isDefault: true
+    editable: true
+    basicAuth: true
+    basicAuthUser: ${ZO_ROOT_USER_EMAIL}
+    secureJsonData:
+      basicAuthPassword: ${ZO_ROOT_USER_PASSWORD}
+    jsonData:
+      httpMethod: POST
+      timeInterval: 5s

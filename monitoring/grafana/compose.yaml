@@ -1,0 +1,23 @@
+name: grafana
+
+services:
+  grafana:
+    image: ${GRAFANA_IMAGE:-grafana/grafana:13.2.1}
+    container_name: aiops-grafana
+    user: "0:0"
+    init: true
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      GF_SERVER_HTTP_PORT: "${GRAFANA_PORT:-3000}"
+      GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:-admin}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-${ZO_ROOT_USER_PASSWORD:?set ZO_ROOT_USER_PASSWORD in .env}}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/aikv-overview.json
+      OPENOBSERVE_PROMETHEUS_URL: "${OPENOBSERVE_PROMETHEUS_URL:-http://127.0.0.1:5080/api/default/prometheus}"
+      ZO_ROOT_USER_EMAIL: "${ZO_ROOT_USER_EMAIL:?set ZO_ROOT_USER_EMAIL in .env}"
+      ZO_ROOT_USER_PASSWORD: "${ZO_ROOT_USER_PASSWORD:?set ZO_ROOT_USER_PASSWORD in .env}"
+    volumes:
+      - ${DATA_DIR:-/var/lib/aiops}/grafana:/var/lib/grafana
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - ./dashboards:/var/lib/grafana/dashboards:ro
