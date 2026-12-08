@@ -13,8 +13,10 @@ services:
       GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:-admin}"
       GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-${ZO_ROOT_USER_PASSWORD:?set ZO_ROOT_USER_PASSWORD in .env}}"
       GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_INSTALL_PLUGINS: "yesoreyeram-infinity-datasource"
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/aikv-overview.json
       OPENOBSERVE_PROMETHEUS_URL: "${OPENOBSERVE_PROMETHEUS_URL:-http://127.0.0.1:5080/api/default/prometheus}"
+      OPENOBSERVE_BASE_URL: "${OPENOBSERVE_BASE_URL:-http://127.0.0.1:5080}"
       ZO_ROOT_USER_EMAIL: "${ZO_ROOT_USER_EMAIL:?set ZO_ROOT_USER_EMAIL in .env}"
       ZO_ROOT_USER_PASSWORD: "${ZO_ROOT_USER_PASSWORD:?set ZO_ROOT_USER_PASSWORD in .env}"
     volumes:

@@ -62,7 +62,7 @@ receivers:
         id: parse_docker_json
         parse_to: attributes
       - type: filter
-        expr: 'not ("log" in attributes) or not (string(attributes.log) contains "\"event\":\"aikv_slowlog\"")'
+        expr: 'not ("log" in attributes) or (not (string(attributes.log) contains "\"event\":\"aikv_slowlog\"") and not (string(attributes.log) contains "\"event\":\"aikv_error\""))'
       - type: json_parser
         parse_from: attributes.log
         parse_to: attributes

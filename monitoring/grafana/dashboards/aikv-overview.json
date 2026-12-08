@@ -5,7 +5,7 @@
   "schemaVersion": 39,
   "version": 1,
   "editable": true,
-  "refresh": "5s",
+  "refresh": "10s",
   "time": {
     "from": "now-15m",
     "to": "now"
@@ -397,8 +397,8 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "失败命令速率 (err/s)",
-      "description": "",
+      "title": "进程 CPU 利用率 (% of 1 core, user / sys)",
+      "description": "**数据口径**\n\n- 采集 `/proc/self/stat` 的 `utime`/`stime`，计算 15s 窗口进程 CPU 占用率\n- **100% = 吃满 1 个核**，多核并发可超过 100%（例如 2 核上限 200%）\n\n**曲线含义**\n\n- **user（用户态）**：协议解析、命令执行、MemTable、Lua、后台 Compaction 计算\n- **sys（内核态）**：`epoll` 等待、TCP 收发系统调用、WAL `write`/`fsync`、线程锁调度\n\n**排障指南**\n\n- **正常**：压测时 `user` 远高于 `sys`\n- **吞吐掉、user 飙高**：重计算（复杂 Lua、大 Key、Compaction 抢占算力）\n- **吞吐低、sys 飙高**：大量小包无 pipeline、`fsync` 刷盘慢或锁竞争\n- **总和卡在 100% 整数倍**：单核/单线程热路径打满",
       "datasource": {
         "type": "prometheus",
         "uid": "openobserve-prom"
@@ -416,8 +416,312 @@
             "uid": "openobserve-prom"
           },
           "editorMode": "code",
-          "expr": "sum by (host_name, container_name) (rate(aikv_cmd_failed_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))",
-          "legendFormat": "{{host_name}}/{{container_name}}",
+          "expr": "100 * rate(aikv_process_cpu_seconds_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
+          "legendFormat": "{{mode}} {{container_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "错误回复速率 (按错误类型 kind, err/s)",
+      "description": "覆盖全部 13 类 RESP 错误响应 (含未知命令与协议错误), 与右侧失败命令及下方错误日志表对照",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (container_name, kind) (rate(aikv_error_replies_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])) > 0",
+          "legendFormat": "{{container_name}} {{kind}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* CLUSTERDOWN$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* ERR$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* WRONGPASS$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* NOAUTH$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* NOPROTO$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* WRONGTYPE$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* CROSSSLOT$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* TRYAGAIN$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* READONLY$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* BUSYKEY$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* NOSCRIPT$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* MOVED$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* ASK$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "失败命令明细 (按具体命令 cmd, err/s)",
+      "description": "统计已识别命令中返回错误的调用速率 (不含未知命令)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "topk(10, sum by (container_name, cmd) (rate(aikv_cmd_failed_calls_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]))) > 0",
+          "legendFormat": "{{container_name}} {{cmd}}",
           "range": true,
           "refId": "A"
         }
@@ -449,7 +753,254 @@
       }
     },
     {
-      "id": 8,
+      "id": 10,
+      "type": "table",
+      "title": "最近错误日志明细 (aikv_error)",
+      "description": "来自 OpenObserve logs 流 (aikv_error 限速采样 <= 20 条/秒)",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "openobserve-logs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "openobserve-logs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "url": "/api/default/_search",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\": {\"sql\": \"SELECT * FROM default WHERE event = 'aikv_error' AND ('$host_name' = '.*' OR host_name IN ('$host_name')) ORDER BY _timestamp DESC LIMIT 50\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"from\": 0, \"size\": 50}}"
+          },
+          "root_selector": "hits",
+          "columns": [
+            {
+              "selector": "timestamp",
+              "text": "时间",
+              "type": "timestamp_epoch_s"
+            },
+            {
+              "selector": "host_name",
+              "text": "主机",
+              "type": "string"
+            },
+            {
+              "selector": "instance",
+              "text": "实例",
+              "type": "string"
+            },
+            {
+              "selector": "kind",
+              "text": "错误类型",
+              "type": "string"
+            },
+            {
+              "selector": "cmd",
+              "text": "命令",
+              "type": "string"
+            },
+            {
+              "selector": "error",
+              "text": "错误信息",
+              "type": "string"
+            },
+            {
+              "selector": "client_addr",
+              "text": "客户端",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "时间"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "主机"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "实例"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "错误类型"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "CLUSTERDOWN": {
+                        "color": "semi-dark-red",
+                        "index": 0
+                      },
+                      "ERR": {
+                        "color": "semi-dark-red",
+                        "index": 1
+                      },
+                      "WRONGPASS": {
+                        "color": "semi-dark-red",
+                        "index": 2
+                      },
+                      "NOAUTH": {
+                        "color": "semi-dark-red",
+                        "index": 3
+                      },
+                      "NOPROTO": {
+                        "color": "semi-dark-red",
+                        "index": 4
+                      },
+                      "WRONGTYPE": {
+                        "color": "semi-dark-orange",
+                        "index": 5
+                      },
+                      "CROSSSLOT": {
+                        "color": "semi-dark-orange",
+                        "index": 6
+                      },
+                      "TRYAGAIN": {
+                        "color": "semi-dark-orange",
+                        "index": 7
+                      },
+                      "READONLY": {
+                        "color": "semi-dark-orange",
+                        "index": 8
+                      },
+                      "BUSYKEY": {
+                        "color": "semi-dark-orange",
+                        "index": 9
+                      },
+                      "NOSCRIPT": {
+                        "color": "semi-dark-yellow",
+                        "index": 10
+                      },
+                      "MOVED": {
+                        "color": "semi-dark-blue",
+                        "index": 11
+                      },
+                      "ASK": {
+                        "color": "semi-dark-blue",
+                        "index": 12
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "命令"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "客户端"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "错误信息"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "时间"
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
       "type": "timeseries",
       "title": "活跃连接数",
       "description": "",
@@ -459,7 +1010,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 28,
         "w": 12,
         "h": 8
       },
@@ -503,7 +1054,7 @@
       }
     },
     {
-      "id": 9,
+      "id": 12,
       "type": "timeseries",
       "title": "连接建立与拒绝速率 (/s)",
       "description": "",
@@ -513,7 +1064,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 13,
+        "y": 28,
         "w": 12,
         "h": 8
       },
@@ -568,17 +1119,17 @@
       }
     },
     {
-      "id": 10,
+      "id": 13,
       "type": "timeseries",
       "title": "网络收发带宽",
-      "description": "",
+      "description": "**数据口径**\n\n- 统计 RESP 客户端 TCP 连接实际读写字节数（15s 窗口 `rate`）\n- **不包含** TCP/IP 包头、HTTP `/metrics` 抓包及集群内部 MultiRaft RPC 流量\n\n**排障指南**\n\n- **in >> out**：写多读少或大 Value 写入\n- **out >> in 且飙高**：高频读大 Key 或 `HGETALL`/`LRANGE` 全量拉取（去 **命令与延迟** 查慢日志）\n- **宿主机网卡 >> 本面板**：带宽消耗在集群副本复制或槽迁移上",
       "datasource": {
         "type": "prometheus",
         "uid": "openobserve-prom"
       },
       "gridPos": {
         "x": 0,
-        "y": 21,
+        "y": 36,
         "w": 12,
         "h": 8
       },
@@ -633,17 +1184,17 @@
       }
     },
     {
-      "id": 11,
+      "id": 14,
       "type": "timeseries",
       "title": "Keyspace & Lua EVALSHA 命中率 (%)",
-      "description": "Keyspace 键点查命中率与 Lua EVALSHA 脚本缓存命中率 (不含直接 EVAL)",
+      "description": "**数据口径**\n\n- **keyspace**：读路径查到 key 且未过期为 hit，不存在或已过期为 miss（15s 窗口 `rate`）\n- **lua_evalsha**：仅统计 `EVALSHA` / `EVALSHA_RO` 脚本缓存命中率（不含直接 `EVAL`）\n- 分母采用 `> 0` 保护：无相关请求时不画点，避免出现假 `0%`\n\n**排障指南**\n\n- **keyspace 骤降**：大量 key 集中过期、缓存击穿（高频查空键）或业务切新前缀未预热\n- **lua_evalsha 跌落**：正常应接近 `100%`；跌落说明实例刚重启、`SCRIPT FLUSH` 或客户端未先 `SCRIPT LOAD`",
       "datasource": {
         "type": "prometheus",
         "uid": "openobserve-prom"
       },
       "gridPos": {
         "x": 12,
-        "y": 21,
+        "y": 36,
         "w": 12,
         "h": 8
       },
@@ -654,7 +1205,7 @@
             "uid": "openobserve-prom"
           },
           "editorMode": "code",
-          "expr": "100 * rate(aikv_keyspace_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aikv_keyspace_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aikv_keyspace_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
+          "expr": "100 * rate(aikv_keyspace_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / ((rate(aikv_keyspace_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aikv_keyspace_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])) > 0)",
           "legendFormat": "keyspace {{container_name}}",
           "range": true,
           "refId": "A"
@@ -665,7 +1216,7 @@
             "uid": "openobserve-prom"
           },
           "editorMode": "code",
-          "expr": "100 * rate(aikv_eval_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / (rate(aikv_eval_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aikv_eval_cache_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + 1e-9)",
+          "expr": "100 * rate(aikv_eval_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) / ((rate(aikv_eval_cache_hits_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s]) + rate(aikv_eval_cache_misses_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])) > 0)",
           "legendFormat": "lua_evalsha {{container_name}}",
           "range": true,
           "refId": "B"
@@ -681,7 +1232,9 @@
             "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": false
-          }
+          },
+          "min": 0,
+          "max": 100
         },
         "overrides": []
       },
@@ -698,18 +1251,18 @@
       }
     },
     {
-      "id": 12,
+      "id": 15,
       "type": "timeseries",
       "title": "进程内存构成 (RSS / BlockCache / WriteBuffer / Lua)",
-      "description": "",
+      "description": "**包含关系**\n\n- **rss（VmRSS）**：进程物理内存总账，**已包含**下方三大子池与运行时内存\n- **block_cache**：`AiDb` 读缓存（SST 数据块 + 索引/Filter 块净占用）\n- **wbm**：`WriteBufferManager` 写缓冲（活跃 + 不可变 MemTable 净占用）\n- **lua**：所有 Lua Worker 沙箱内部堆内存\n\n**为什么三子池之和小于 RSS？**\n\n- 差值主要来自：`TableCache`、Tokio 网络读写缓冲、`glibc` 分配器未归还空闲页与碎片\n\n**排障指南**\n\n- **RSS 持续涨，三子池全平**：内存漏在引擎外（连接堆积、输出缓冲积压或分配器碎片）\n- **wbm 高位不落（锯齿消失）**：Flush 跟不上写入，切去 **AiDb 存储引擎** 看 `Write Stall`\n- **lua 异常飙高**：Lua 构造超大表/字符串或缓存了大量未参数化动态脚本",
       "datasource": {
         "type": "prometheus",
         "uid": "openobserve-prom"
       },
       "gridPos": {
         "x": 0,
-        "y": 29,
-        "w": 12,
+        "y": 44,
+        "w": 24,
         "h": 8
       },
       "targets": [
@@ -785,175 +1338,13 @@
       }
     },
     {
-      "id": 13,
-      "type": "timeseries",
-      "title": "实例运行时间 (Uptime)",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "openobserve-prom"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 29,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "openobserve-prom"
-          },
-          "editorMode": "code",
-          "expr": "aikv_uptime_seconds{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
-          "legendFormat": "{{host_name}}/{{container_name}}",
-          "range": true,
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1.5,
-            "fillOpacity": 8,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 14,
-      "type": "timeseries",
-      "title": "进程 CPU 利用率 (% of 1 core, user / sys)",
-      "description": "基于 aikv_process_cpu_seconds_total 的 15s 进程态 CPU 占用",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "openobserve-prom"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 37,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "openobserve-prom"
-          },
-          "editorMode": "code",
-          "expr": "100 * rate(aikv_process_cpu_seconds_total{host_name=~\"$host_name\", container_name=~\"$container_name\"}[15s])",
-          "legendFormat": "{{mode}} {{container_name}}",
-          "range": true,
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1.5,
-            "fillOpacity": 8,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 15,
-      "type": "timeseries",
-      "title": "瞬时 OPS (200ms 滑动窗口)",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "openobserve-prom"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 37,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "openobserve-prom"
-          },
-          "editorMode": "code",
-          "expr": "aikv_instantaneous_ops_per_sec{host_name=~\"$host_name\", container_name=~\"$container_name\"}",
-          "legendFormat": "{{host_name}}/{{container_name}}",
-          "range": true,
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 1.5,
-            "fillOpacity": 8,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
       "id": 16,
       "type": "row",
       "title": "命令与延迟",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 52,
         "w": 24,
         "h": 1
       },
@@ -970,7 +1361,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 53,
         "w": 12,
         "h": 8
       },
@@ -1024,7 +1415,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 46,
+        "y": 53,
         "w": 12,
         "h": 8
       },
@@ -1078,7 +1469,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 61,
         "w": 12,
         "h": 8
       },
@@ -1132,7 +1523,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 54,
+        "y": 61,
         "w": 12,
         "h": 8
       },
@@ -1186,7 +1577,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 62,
+        "y": 69,
         "w": 12,
         "h": 8
       },
@@ -1240,7 +1631,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 62,
+        "y": 69,
         "w": 12,
         "h": 8
       },
@@ -1294,7 +1685,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 70,
+        "y": 77,
         "w": 12,
         "h": 8
       },
@@ -1348,7 +1739,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 70,
+        "y": 77,
         "w": 12,
         "h": 8
       },
@@ -1392,19 +1783,223 @@
       }
     },
     {
-      "id": 39,
+      "id": 25,
+      "type": "table",
+      "title": "最近慢日志明细 (aikv_slowlog)",
+      "description": "来自 OpenObserve logs 流 (aikv_slowlog)",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "openobserve-logs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 85,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "openobserve-logs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "url": "/api/default/_search",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\": {\"sql\": \"SELECT * FROM default WHERE event = 'aikv_slowlog' AND ('$host_name' = '.*' OR host_name IN ('$host_name')) AND ('$cmd' = '.*' OR LOWER(cmd) IN (LOWER('$cmd'))) ORDER BY _timestamp DESC LIMIT 50\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"from\": 0, \"size\": 50}}"
+          },
+          "root_selector": "hits",
+          "columns": [
+            {
+              "selector": "timestamp",
+              "text": "时间",
+              "type": "timestamp_epoch_s"
+            },
+            {
+              "selector": "host_name",
+              "text": "主机",
+              "type": "string"
+            },
+            {
+              "selector": "instance",
+              "text": "实例",
+              "type": "string"
+            },
+            {
+              "selector": "cmd",
+              "text": "命令",
+              "type": "string"
+            },
+            {
+              "selector": "duration_us",
+              "text": "耗时(us)",
+              "type": "number"
+            },
+            {
+              "selector": "argv",
+              "text": "参数",
+              "type": "string"
+            },
+            {
+              "selector": "client_addr",
+              "text": "客户端",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "时间"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "主机"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "实例"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "命令"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "耗时(us)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 105
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 5000
+                    },
+                    {
+                      "color": "red",
+                      "value": 50000
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "客户端"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "参数"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "时间"
+          }
+        ]
+      }
+    },
+    {
+      "id": 40,
       "type": "row",
       "title": "AiDb 存储引擎",
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 78,
+        "y": 93,
         "w": 24,
         "h": 1
       },
       "panels": [
         {
-          "id": 25,
+          "id": 26,
           "type": "timeseries",
           "title": "实时写放大倍数 (总 WA & LSM WA)",
           "description": "",
@@ -1414,7 +2009,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 79,
+            "y": 94,
             "w": 12,
             "h": 8
           },
@@ -1469,7 +2064,7 @@
           }
         },
         {
-          "id": 26,
+          "id": 27,
           "type": "timeseries",
           "title": "写入与压实带宽拆解",
           "description": "",
@@ -1479,7 +2074,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 79,
+            "y": 94,
             "w": 12,
             "h": 8
           },
@@ -1567,7 +2162,7 @@
           }
         },
         {
-          "id": 27,
+          "id": 28,
           "type": "timeseries",
           "title": "Write Stall 触发与拒绝速率 (/s)",
           "description": "",
@@ -1577,7 +2172,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 87,
+            "y": 102,
             "w": 12,
             "h": 8
           },
@@ -1632,7 +2227,7 @@
           }
         },
         {
-          "id": 28,
+          "id": 29,
           "type": "timeseries",
           "title": "Write Stall P99 耗时 (15s 窗口)",
           "description": "",
@@ -1642,7 +2237,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 87,
+            "y": 102,
             "w": 12,
             "h": 8
           },
@@ -1686,7 +2281,7 @@
           }
         },
         {
-          "id": 29,
+          "id": 30,
           "type": "timeseries",
           "title": "Write Stall 限流延迟写入带宽",
           "description": "",
@@ -1696,7 +2291,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 95,
+            "y": 110,
             "w": 12,
             "h": 8
           },
@@ -1740,7 +2335,7 @@
           }
         },
         {
-          "id": 30,
+          "id": 31,
           "type": "timeseries",
           "title": "BlockCache 分层命中率 (%)",
           "description": "",
@@ -1750,7 +2345,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 95,
+            "y": 110,
             "w": 12,
             "h": 8
           },
@@ -1816,7 +2411,7 @@
           }
         },
         {
-          "id": 31,
+          "id": 32,
           "type": "timeseries",
           "title": "BlockCache 淘汰速率 (/s)",
           "description": "",
@@ -1826,7 +2421,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 103,
+            "y": 118,
             "w": 12,
             "h": 8
           },
@@ -1870,7 +2465,7 @@
           }
         },
         {
-          "id": 32,
+          "id": 33,
           "type": "timeseries",
           "title": "TableCache 命中率 & Bloom 有效率 (%)",
           "description": "",
@@ -1880,7 +2475,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 103,
+            "y": 118,
             "w": 12,
             "h": 8
           },
@@ -1935,7 +2530,7 @@
           }
         },
         {
-          "id": 33,
+          "id": 34,
           "type": "timeseries",
           "title": "MemTable & WriteBuffer 内存用量",
           "description": "",
@@ -1945,7 +2540,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 111,
+            "y": 126,
             "w": 12,
             "h": 8
           },
@@ -2000,7 +2595,7 @@
           }
         },
         {
-          "id": 34,
+          "id": 35,
           "type": "timeseries",
           "title": "Immutable MemTable, Snapshot 与 TableCache 句柄数",
           "description": "",
@@ -2010,7 +2605,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 111,
+            "y": 126,
             "w": 12,
             "h": 8
           },
@@ -2076,7 +2671,7 @@
           }
         },
         {
-          "id": 35,
+          "id": 36,
           "type": "timeseries",
           "title": "后台 Flush & Compaction 运行中并发数",
           "description": "",
@@ -2086,7 +2681,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 119,
+            "y": 134,
             "w": 12,
             "h": 8
           },
@@ -2141,7 +2736,7 @@
           }
         },
         {
-          "id": 36,
+          "id": 37,
           "type": "timeseries",
           "title": "后台任务完成速率 (/s)",
           "description": "",
@@ -2151,7 +2746,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 119,
+            "y": 134,
             "w": 12,
             "h": 8
           },
@@ -2239,7 +2834,7 @@
           }
         },
         {
-          "id": 37,
+          "id": 38,
           "type": "timeseries",
           "title": "各 CF SST 总量与 Pending Compaction",
           "description": "",
@@ -2249,7 +2844,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 127,
+            "y": 142,
             "w": 12,
             "h": 8
           },
@@ -2304,7 +2899,7 @@
           }
         },
         {
-          "id": 38,
+          "id": 39,
           "type": "timeseries",
           "title": "各 CF 层级文件数",
           "description": "",
@@ -2314,7 +2909,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 127,
+            "y": 142,
             "w": 12,
             "h": 8
           },
@@ -2360,19 +2955,19 @@
       ]
     },
     {
-      "id": 47,
+      "id": 48,
       "type": "row",
       "title": "容器与 cgroup",
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 79,
+        "y": 94,
         "w": 24,
         "h": 1
       },
       "panels": [
         {
-          "id": 40,
+          "id": 41,
           "type": "timeseries",
           "title": "容器 CPU 利用率 (%)",
           "description": "",
@@ -2382,7 +2977,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 80,
+            "y": 95,
             "w": 12,
             "h": 8
           },
@@ -2426,7 +3021,7 @@
           }
         },
         {
-          "id": 41,
+          "id": 42,
           "type": "timeseries",
           "title": "CPU Throttling 限流周期速率 (/s)",
           "description": "",
@@ -2436,7 +3031,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 80,
+            "y": 95,
             "w": 12,
             "h": 8
           },
@@ -2480,7 +3075,7 @@
           }
         },
         {
-          "id": 42,
+          "id": 43,
           "type": "timeseries",
           "title": "CPU Throttling 限流耗时 (ms/s)",
           "description": "",
@@ -2490,7 +3085,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 88,
+            "y": 103,
             "w": 12,
             "h": 8
           },
@@ -2534,7 +3129,7 @@
           }
         },
         {
-          "id": 43,
+          "id": 44,
           "type": "timeseries",
           "title": "容器内存用量 vs Limit",
           "description": "",
@@ -2544,7 +3139,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 88,
+            "y": 103,
             "w": 12,
             "h": 8
           },
@@ -2599,7 +3194,7 @@
           }
         },
         {
-          "id": 44,
+          "id": 45,
           "type": "timeseries",
           "title": "容器内存使用占比 (%)",
           "description": "",
@@ -2609,7 +3204,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 96,
+            "y": 111,
             "w": 12,
             "h": 8
           },
@@ -2653,7 +3248,7 @@
           }
         },
         {
-          "id": 45,
+          "id": 46,
           "type": "timeseries",
           "title": "容器 Page Cache (memory.file)",
           "description": "",
@@ -2663,7 +3258,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 96,
+            "y": 111,
             "w": 12,
             "h": 8
           },
@@ -2707,7 +3302,7 @@
           }
         },
         {
-          "id": 46,
+          "id": 47,
           "type": "timeseries",
           "title": "容器块设备读写速率",
           "description": "",
@@ -2717,7 +3312,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 104,
+            "y": 119,
             "w": 12,
             "h": 8
           },
@@ -2763,19 +3358,19 @@
       ]
     },
     {
-      "id": 59,
+      "id": 60,
       "type": "row",
       "title": "宿主机资源",
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 80,
+        "y": 95,
         "w": 24,
         "h": 1
       },
       "panels": [
         {
-          "id": 48,
+          "id": 49,
           "type": "timeseries",
           "title": "CPU 总利用率 (%)",
           "description": "",
@@ -2785,7 +3380,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 81,
+            "y": 96,
             "w": 12,
             "h": 8
           },
@@ -2829,7 +3424,7 @@
           }
         },
         {
-          "id": 49,
+          "id": 50,
           "type": "timeseries",
           "title": "CPU 分项拆解 (%)",
           "description": "",
@@ -2839,7 +3434,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 81,
+            "y": 96,
             "w": 12,
             "h": 8
           },
@@ -2883,7 +3478,7 @@
           }
         },
         {
-          "id": 50,
+          "id": 51,
           "type": "timeseries",
           "title": "系统负载 (Load 1m / 5m / 15m)",
           "description": "",
@@ -2893,7 +3488,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 89,
+            "y": 104,
             "w": 12,
             "h": 8
           },
@@ -2959,7 +3554,7 @@
           }
         },
         {
-          "id": 51,
+          "id": 52,
           "type": "timeseries",
           "title": "内存分布",
           "description": "",
@@ -2969,7 +3564,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 89,
+            "y": 104,
             "w": 12,
             "h": 8
           },
@@ -3013,7 +3608,7 @@
           }
         },
         {
-          "id": 52,
+          "id": 53,
           "type": "timeseries",
           "title": "磁盘读写吞吐",
           "description": "",
@@ -3023,7 +3618,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 97,
+            "y": 112,
             "w": 12,
             "h": 8
           },
@@ -3067,7 +3662,7 @@
           }
         },
         {
-          "id": 53,
+          "id": 54,
           "type": "timeseries",
           "title": "磁盘 IOPS",
           "description": "",
@@ -3077,7 +3672,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 97,
+            "y": 112,
             "w": 12,
             "h": 8
           },
@@ -3121,7 +3716,7 @@
           }
         },
         {
-          "id": 54,
+          "id": 55,
           "type": "timeseries",
           "title": "磁盘 I/O 忙碌度 (s/s)",
           "description": "",
@@ -3131,7 +3726,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 105,
+            "y": 120,
             "w": 12,
             "h": 8
           },
@@ -3175,7 +3770,7 @@
           }
         },
         {
-          "id": 55,
+          "id": 56,
           "type": "timeseries",
           "title": "文件系统用量",
           "description": "",
@@ -3185,7 +3780,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 105,
+            "y": 120,
             "w": 12,
             "h": 8
           },
@@ -3229,7 +3824,7 @@
           }
         },
         {
-          "id": 56,
+          "id": 57,
           "type": "timeseries",
           "title": "网络吞吐 (排除 lo)",
           "description": "",
@@ -3239,7 +3834,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 113,
+            "y": 128,
             "w": 12,
             "h": 8
           },
@@ -3283,7 +3878,7 @@
           }
         },
         {
-          "id": 57,
+          "id": 58,
           "type": "timeseries",
           "title": "网络包速率 (pps, 排除 lo)",
           "description": "",
@@ -3293,7 +3888,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 113,
+            "y": 128,
             "w": 12,
             "h": 8
           },
@@ -3337,7 +3932,7 @@
           }
         },
         {
-          "id": 58,
+          "id": 59,
           "type": "timeseries",
           "title": "网络丢包速率 (drop/s, 排除 lo)",
           "description": "",
@@ -3347,7 +3942,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 121,
+            "y": 136,
             "w": 12,
             "h": 8
           },
@@ -3393,19 +3988,19 @@
       ]
     },
     {
-      "id": 68,
+      "id": 69,
       "type": "row",
       "title": "集群与 Raft",
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 81,
+        "y": 96,
         "w": 24,
         "h": 1
       },
       "panels": [
         {
-          "id": 60,
+          "id": 61,
           "type": "timeseries",
           "title": "MetaRaft Leader 状态 (1=Leader)",
           "description": "",
@@ -3415,7 +4010,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 82,
+            "y": 97,
             "w": 12,
             "h": 8
           },
@@ -3459,7 +4054,7 @@
           }
         },
         {
-          "id": 61,
+          "id": 62,
           "type": "timeseries",
           "title": "集群 Route Version",
           "description": "",
@@ -3469,7 +4064,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 82,
+            "y": 97,
             "w": 12,
             "h": 8
           },
@@ -3513,7 +4108,7 @@
           }
         },
         {
-          "id": 62,
+          "id": 63,
           "type": "timeseries",
           "title": "MultiRaft Group 分布 (total / leader / follower)",
           "description": "",
@@ -3523,7 +4118,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 90,
+            "y": 105,
             "w": 12,
             "h": 8
           },
@@ -3567,7 +4162,7 @@
           }
         },
         {
-          "id": 63,
+          "id": 64,
           "type": "timeseries",
           "title": "集群重定向与跨槽拒绝 (/s)",
           "description": "",
@@ -3577,7 +4172,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 90,
+            "y": 105,
             "w": 12,
             "h": 8
           },
@@ -3632,7 +4227,7 @@
           }
         },
         {
-          "id": 64,
+          "id": 65,
           "type": "timeseries",
           "title": "迁移活跃状态与待处理成员变更",
           "description": "",
@@ -3642,7 +4237,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 98,
+            "y": 113,
             "w": 12,
             "h": 8
           },
@@ -3697,7 +4292,7 @@
           }
         },
         {
-          "id": 65,
+          "id": 66,
           "type": "timeseries",
           "title": "Raft AppendBatcher 速率 (/s) 与平均批大小",
           "description": "",
@@ -3707,7 +4302,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 98,
+            "y": 113,
             "w": 12,
             "h": 8
           },
@@ -3773,7 +4368,7 @@
           }
         },
         {
-          "id": 66,
+          "id": 67,
           "type": "timeseries",
           "title": "RaftLogDB 存储与内存占用",
           "description": "",
@@ -3783,7 +4378,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 106,
+            "y": 121,
             "w": 12,
             "h": 8
           },
@@ -3860,7 +4455,7 @@
           }
         },
         {
-          "id": 67,
+          "id": 68,
           "type": "timeseries",
           "title": "RaftLogDB WAL 写入带宽 & Write Stall (/s)",
           "description": "",
@@ -3870,7 +4465,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 106,
+            "y": 121,
             "w": 12,
             "h": 8
           },

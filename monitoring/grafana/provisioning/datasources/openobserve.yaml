@@ -15,3 +15,19 @@ datasources:
     jsonData:
       httpMethod: POST
       timeInterval: 5s
+
+  - name: OpenObserve-Logs
+    uid: openobserve-logs
+    type: yesoreyeram-infinity-datasource
+    access: proxy
+    url: ${OPENOBSERVE_BASE_URL}
+    isDefault: false
+    editable: true
+    basicAuth: true
+    basicAuthUser: ${ZO_ROOT_USER_EMAIL}
+    secureJsonData:
+      basicAuthPassword: ${ZO_ROOT_USER_PASSWORD}
+    jsonData:
+      auth_method: basicAuth
+      allowedHosts:
+        - ${OPENOBSERVE_BASE_URL}
