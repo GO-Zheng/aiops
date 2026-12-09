@@ -1,0 +1,5059 @@
+{
+  "uid": "aikv",
+  "title": "AiKv 单节点与存储引擎",
+  "description": "AiKv 单节点流量、延迟热力图与慢日志、错误追踪、AiDb LSM 写路径与读缓存、进程资源一体化排障仪表盘",
+  "schemaVersion": 39,
+  "version": 4,
+  "editable": true,
+  "refresh": "10s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "容器与宿主机资源",
+      "tooltip": "带着当前 Host / Container 与时间窗口跳转至宿主机与容器资源面板",
+      "type": "link",
+      "url": "/d/host-container"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "host_name",
+        "label": "Host",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "openobserve-prom"
+        },
+        "definition": "label_values(aikv_uptime_seconds, host_name)",
+        "query": {
+          "query": "label_values(aikv_uptime_seconds, host_name)",
+          "qryType": 1
+        },
+        "includeAll": false,
+        "multi": false,
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "container_name",
+        "label": "Container",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "openobserve-prom"
+        },
+        "definition": "label_values(aikv_uptime_seconds{host_name=\"$host_name\"}, container_name)",
+        "query": {
+          "query": "label_values(aikv_uptime_seconds{host_name=\"$host_name\"}, container_name)",
+          "qryType": 1
+        },
+        "includeAll": false,
+        "multi": false,
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "cmd",
+        "label": "Command",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "openobserve-prom"
+        },
+        "definition": "label_values(aikv_cmd_calls_total{host_name=\"$host_name\", container_name=\"$container_name\"}, cmd)",
+        "query": {
+          "query": "label_values(aikv_cmd_calls_total{host_name=\"$host_name\", container_name=\"$container_name\"}, cmd)",
+          "qryType": 1
+        },
+        "includeAll": false,
+        "multi": true,
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "evalsha"
+          ],
+          "value": [
+            "evalsha"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "节点健康速览",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "总吞吐 (QPS)",
+      "description": "**数据口径**\n\n- 15s 窗口 `aikv_commands_processed_total` 每秒命令处理总量",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 5,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aikv_commands_processed_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "全局 P99 延迟",
+      "description": "**数据口径**\n\n- 全部已识别命令合并后的 15s 窗口 P99 耗时\n- 阈值: `< 1 ms` 绿, `1~10 ms` 黄, `>= 10 ms` 红",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 1,
+        "w": 5,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(aikv_cmd_duration_us_bucket{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))) > 0",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1000
+              },
+              {
+                "color": "red",
+                "value": 10000
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "报错速率",
+      "description": "**数据口径**\n\n- 15s 窗口全部 13 类 RESP 错误响应速率之和",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 1,
+        "w": 5,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aikv_error_replies_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.001
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "活跃连接",
+      "description": "**数据口径**\n\n- 当前活跃 RESP 客户端连接数 (`max_clients` 默认 `10000`)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 1,
+        "w": 5,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aikv_connected_clients{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 5000
+              },
+              {
+                "color": "red",
+                "value": 9000
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "引擎健康状态",
+      "description": "**数据口径**\n\n- `aidb_background_errors`: `0 = OK`, `1 = BG_ERROR`\n\n**排障指南**\n\n- 一旦变红 (`BG_ERROR`), `AiDb` 已进入只读降级态并拒绝所有前台写入, 需立即排查磁盘空间或硬件 I/O 故障",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_background_errors{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "OK",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "BG_ERROR",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "进程 CPU",
+      "description": "**数据口径**\n\n- 15s 窗口进程 `user + sys` CPU 利用率 (`100% = 1 核`)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(rate(aikv_process_cpu_seconds_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "进程内存 (RSS)",
+      "description": "**数据口径**\n\n- `aikv_memory_rss_bytes` (`VmRSS`) 进程物理内存总账",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aikv_memory_rss_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 53,
+      "type": "stat",
+      "title": "LSM 总存储 (SST)",
+      "description": "**数据口径**\n\n- `DataDB` 全列族 (`default` / `subkey` / `raft_meta`) 磁盘 SST 总体积",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_cf_sst_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "运行时长",
+      "description": "**数据口径**\n\n- `aikv_uptime_seconds` 进程运行时长\n\n**排障指南**\n\n- 突然归零并变黄 (`< 5m`) 表示进程刚发生重启或 OOM Crash",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 4,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aikv_uptime_seconds{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dtdurations",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "yellow",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 300
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "流量, 连接与命令画像",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "数据库吞吐 (ops/s)",
+      "description": "**数据口径**\n\n- 基于 15s 窗口 `rate()` 统计每秒命令吞吐\n- `read` 与 `write` 已对齐 `COMMAND_TABLE` 全量数据命令 (含 `JSON.*` / `XADD` / `ATOM.EXEC` 等), `script` 单独列出 `EVAL`/`EVALSHA`/`SCRIPT`\n- `total - (read + write + script)` 差值为 `PING` / `INFO` / `DBSIZE` / `PUBLISH` 等管理与 PubSub 命令",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aikv_commands_processed_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "A",
+          "legendFormat": "total",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aikv_cmd_calls_total{host_name=\"$host_name\", container_name=\"$container_name\", cmd=~\"get|mget|strlen|getrange|substr|getbit|bitcount|bitpos|bitfield_ro|hget|hmget|hexists|hlen|hkeys|hvals|hgetall|llen|lrange|lindex|sismember|smismember|smembers|scard|srandmember|sscan|zscore|zmscore|zrank|zrevrank|zrange|zrevrange|zrangebyscore|zrevrangebyscore|zrangebylex|zrevrangebylex|zlexcount|zcard|zcount|xrange|xrevrange|xlen|json[.]get|json[.]mget|json[.]type|json[.]strlen|json[.]arrlen|json[.]objlen|exists|type|ttl|pttl|keys|scan|dump\"}[15s]))",
+          "refId": "B",
+          "legendFormat": "read",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aikv_cmd_calls_total{host_name=\"$host_name\", container_name=\"$container_name\", cmd=~\"set|setnx|setex|psetex|getset|mset|msetnx|setrange|append|incr|decr|incrby|decrby|incrbyfloat|setbit|bitop|bitfield|hset|hmset|hsetnx|hdel|hincrby|hincrbyfloat|lpush|lpushx|rpush|rpushx|lpop|rpop|lset|lrem|ltrim|linsert|sadd|srem|spop|zadd|zrem|zincrby|zpopmin|zpopmax|zremrangebylex|zremrangebyrank|zremrangebyscore|xadd|xdel|json[.]set|json[.]del|json[.]update|json[.]numincrby|json[.]arrappend|json[.]mset|del|unlink|expire|pexpire|expireat|pexpireat|persist|restore|atom[.]exec\"}[15s]))",
+          "refId": "C",
+          "legendFormat": "write",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aikv_cmd_calls_total{host_name=\"$host_name\", container_name=\"$container_name\", cmd=~\"eval|evalsha|eval_ro|evalsha_ro|script\"}[15s]))",
+          "refId": "D",
+          "legendFormat": "script",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "bargauge",
+      "title": "热点命令 Top 10 (15s)",
+      "description": "**数据口径**\n\n- Instant 查询最新 15s 窗口 QPS 最高的 Top 10 命令",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sort_desc(topk(10, sum by (cmd) (rate(aikv_cmd_calls_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))))",
+          "refId": "A",
+          "legendFormat": "{{cmd}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 5
+              },
+              {
+                "color": "orange",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 13,
+      "type": "piechart",
+      "title": "命令占比 ($__range)",
+      "description": "**数据口径**\n\n- 统计右上角时间窗口 `$__range` 内各命令累计调用次数与占比",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 8,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sort_desc(sum by (cmd) (increase(aikv_cmd_calls_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__range]))) > 0",
+          "refId": "A",
+          "legendFormat": "{{cmd}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "donut",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "网络收发吞吐",
+      "description": "**数据口径**\n\n- RESP 客户端 TCP 读写速率 (15s 窗口), 全正轴展示 (`out` 实线为响应出流量, `in` 虚线为请求入流量)\n- 不含集群内部 MultiRaft RPC 与 `/metrics` 抓取流量",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aikv_net_output_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "A",
+          "legendFormat": "out",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aikv_net_input_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "B",
+          "legendFormat": "in",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "in"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "客户端连接与速率",
+      "description": "**数据口径**\n\n- 左轴: 当前活跃连接数 (`active_clients`)\n- 右轴: 新建连接速率 (`new_conn/s`) 与超限拒绝速率 (`rejected/s`)\n\n**排障指南**\n\n- `new_conn/s` 暴涨说明客户端存在短连接风暴; `rejected/s > 0` 说明触及 `max_clients` 上限",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aikv_connected_clients{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "legendFormat": "active_clients",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aikv_connections_received_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "B",
+          "legendFormat": "new_conn/s",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aikv_connections_rejected_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "C",
+          "legendFormat": "rejected/s",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "连接速率 (/s)"
+              },
+              {
+                "id": "unit",
+                "value": "cps"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "cps"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 85
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 49,
+      "type": "row",
+      "title": "进程 CPU 与内存构成",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 50,
+      "type": "timeseries",
+      "title": "进程 CPU 利用率 (user + sys)",
+      "description": "**数据口径**\n\n- 15s 窗口进程 `user` / `sys` 堆叠 CPU 占用 (`100% = 1 核`)\n- `sys` 异常高多与大量小包, `fsync` 刷盘或锁竞争有关; 需要查容器限流请点顶部 `容器与宿主机资源`",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum by (mode) (rate(aikv_process_cpu_seconds_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "A",
+          "legendFormat": "{{mode}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 35,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 51,
+      "type": "timeseries",
+      "title": "进程内存构成趋势 (RSS vs 子池)",
+      "description": "**数据口径**\n\n- 堆叠展示 `BlockCache + WBM + Lua + Other`, 虚线为 `RSS` 总账\n- 若 `other` 持续上涨, 说明内存消耗在引擎之外 (连接输出缓冲积压, `TableCache` 或分配器碎片)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 24,
+        "w": 10,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_block_cache_usage_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "legendFormat": "block_cache",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_write_buffer_manager_used_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "B",
+          "legendFormat": "wbm",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aikv_memory_lua_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "C",
+          "legendFormat": "lua",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min(sum(aikv_memory_rss_bytes{host_name=\"$host_name\", container_name=\"$container_name\"}) - sum(aidb_block_cache_usage_bytes{host_name=\"$host_name\", container_name=\"$container_name\"}) - sum(aidb_write_buffer_manager_used_bytes{host_name=\"$host_name\", container_name=\"$container_name\"}) - sum(aikv_memory_lua_bytes{host_name=\"$host_name\", container_name=\"$container_name\"}), 0)",
+          "refId": "D",
+          "legendFormat": "other",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aikv_memory_rss_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "E",
+          "legendFormat": "rss",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 35,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rss"
+            },
+            "properties": [
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "mode": "none"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(220, 220, 230, 0.9)"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 52,
+      "type": "piechart",
+      "title": "当前 RSS 内存构成占比",
+      "description": "**数据口径**\n\n- 当前时刻进程 `RSS` 物理内存各子池占比快照",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 24,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_block_cache_usage_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "legendFormat": "BlockCache",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_write_buffer_manager_used_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "B",
+          "legendFormat": "WBM",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aikv_memory_lua_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "C",
+          "legendFormat": "Lua",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min(sum(aikv_memory_rss_bytes{host_name=\"$host_name\", container_name=\"$container_name\"}) - sum(aidb_block_cache_usage_bytes{host_name=\"$host_name\", container_name=\"$container_name\"}) - sum(aidb_write_buffer_manager_used_bytes{host_name=\"$host_name\", container_name=\"$container_name\"}) - sum(aikv_memory_lua_bytes{host_name=\"$host_name\", container_name=\"$container_name\"}), 0)",
+          "refId": "D",
+          "legendFormat": "Other",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "donut",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "row",
+      "title": "延迟诊断与慢日志",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 17,
+      "type": "heatmap",
+      "title": "全局命令延迟热力图",
+      "description": "**数据口径**\n\n- 基于 `aikv_cmd_duration_us_bucket` 16 个指数桶 (1 µs .. 256 s) 展示全量命令延迟密度分布\n\n**排障指南**\n\n- **双峰分层**: 底部亮带为内存命中 (< 64 µs), 上方孤立亮带通常为磁盘 SST 穿透或 Write Stall\n- **整体色带上移**: CPU 打满, 锁争抢或宿主机 I/O 饱和",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (le) (increase(aikv_cmd_duration_us_bucket{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "A",
+          "legendFormat": "{{le}}",
+          "range": true,
+          "format": "heatmap"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scale": "exponential",
+          "scheme": "Oranges",
+          "steps": 64
+        },
+        "exemplars": {
+          "color": "rgba(255,0,255,0.7)"
+        },
+        "filterValues": {
+          "le": 1e-09
+        },
+        "legend": {
+          "show": true
+        },
+        "rowsFrame": {
+          "layout": "auto"
+        },
+        "tooltip": {
+          "mode": "single",
+          "show": true,
+          "showColorScale": false,
+          "yHistogram": true
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "reverse": false,
+          "unit": "µs"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "bargauge",
+      "title": "命令 P99 延迟 Top 10 (15s)",
+      "description": "**数据口径**\n\n- Instant 查询当前 15s 窗口 P99 最慢的前 10 条命令\n- 捕捉尚未触发慢日志但长尾已恶化的命令",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sort_desc(topk(10, histogram_quantile(0.99, sum by (cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))) > 0))",
+          "refId": "A",
+          "legendFormat": "{{cmd}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1000
+              },
+              {
+                "color": "red",
+                "value": 10000
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "命令速率 ($cmd)",
+      "description": "**数据口径**\n\n- 受顶部 `Command ($cmd)` 变量控制, 用于与右侧分位延迟曲线并排对照热点冲击 vs 单次变慢",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (cmd) (rate(aikv_cmd_calls_total{host_name=\"$host_name\", container_name=\"$container_name\", cmd=~\"$cmd\"}[15s]))",
+          "refId": "A",
+          "legendFormat": "{{cmd}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "命令延迟 P50 / P99 / P999 ($cmd)",
+      "description": "**数据口径**\n\n- 受顶部 `Command ($cmd)` 控制, 展示选中命令 15s 窗口 P50 / P99 / P999 耗时",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 41,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.50, sum by (cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=\"$host_name\", container_name=\"$container_name\", cmd=~\"$cmd\"}[15s]))) > 0",
+          "refId": "A",
+          "legendFormat": "{{cmd}} P50",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=\"$host_name\", container_name=\"$container_name\", cmd=~\"$cmd\"}[15s]))) > 0",
+          "refId": "B",
+          "legendFormat": "{{cmd}} P99",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.999, sum by (cmd, le) (rate(aikv_cmd_duration_us_bucket{host_name=\"$host_name\", container_name=\"$container_name\", cmd=~\"$cmd\"}[15s]))) > 0",
+          "refId": "C",
+          "legendFormat": "{{cmd}} P999",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "table",
+      "title": "底层 AiDb 原语剖析 (DbOp, 1m)",
+      "description": "**数据口径**\n\n- 覆盖 `AiDb` 全部 10 类底层原语 (`get` / `multi_get` / `key_exists` / `put` / `delete` / `delete_range` / `merge` / `write_batch` / `snapshot` / `iter`), 自动隐藏调用为 `0` 的原语\n- 注: `AiKv` 所有写入均打包走 `write_batch`, 其余 5 项为 `0` 时自动不显示, 一旦有调用会自动出现; 除 `write_batch` 外读原语为 `1/64` 采样, 采用 `1m` 窗口防断线\n\n**排障指南**\n\n- 上层慢且 `DbOp` 慢 -> 下钻 `AiDb` 写路径或读缓存\n- 上层慢但 `DbOp` 极快 -> 瓶颈在协议解析, 锁等待或 Lua 沙箱",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 41,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (op) (rate(aidb_db_op_count_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) > 0",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.50, sum by (op, le) (rate(aidb_db_op_duration_us_bucket{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (op, le) (rate(aidb_db_op_duration_us_bucket{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0",
+          "refId": "C",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(sum by (op) (increase(aidb_db_op_count_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__range]))) > 0",
+          "refId": "D",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "op",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Time 1": true,
+              "Time 2": true,
+              "Time 3": true,
+              "Time 4": true
+            },
+            "indexByName": {
+              "op": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3,
+              "Value #D": 4
+            },
+            "renameByName": {
+              "op": "原语",
+              "Value #A": "QPS (1m)",
+              "Value #B": "P50",
+              "Value #C": "P99",
+              "Value #D": "窗口调用"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "原语"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "QPS (1m)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ops"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P50"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "µs"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P99"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "µs"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 1000
+                    },
+                    {
+                      "color": "red",
+                      "value": 10000
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "窗口调用"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "P99"
+          }
+        ]
+      }
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "慢日志明细 (aikv_slowlog)",
+      "description": "**数据口径**\n\n- 来自 OpenObserve `logs` 流中 `event = 'aikv_slowlog'` 的慢日志记录（按 `host_name` 过滤，展示最近 50 条）\n- **不受顶部 `$cmd` 变量过滤**：避免因默认选中 `evalsha` 而屏蔽 `DBSIZE`、`HGETALL`、`SCAN` 等其他重命令慢日志\n\n**列说明与排障**\n\n- **耗时(us)**：绿色 `< 5 ms`，黄色 `5~50 ms`，红色 `>= 50 ms`\n- **参数**：支持点击单元格放大查看完整命令参数，与上方「命令延迟 ($cmd)」配合定位慢查询源头",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "openobserve-logs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "openobserve-logs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "url": "/api/default/_search",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\": {\"sql\": \"SELECT * FROM default WHERE event = 'aikv_slowlog' AND host_name = '$host_name' ORDER BY _timestamp DESC LIMIT 50\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"from\": 0, \"size\": 50}}"
+          },
+          "root_selector": "hits",
+          "columns": [
+            {
+              "selector": "timestamp",
+              "text": "时间",
+              "type": "timestamp_epoch_s"
+            },
+            {
+              "selector": "host_name",
+              "text": "主机",
+              "type": "string"
+            },
+            {
+              "selector": "instance",
+              "text": "实例",
+              "type": "string"
+            },
+            {
+              "selector": "cmd",
+              "text": "命令",
+              "type": "string"
+            },
+            {
+              "selector": "duration_us",
+              "text": "耗时(us)",
+              "type": "number"
+            },
+            {
+              "selector": "argv",
+              "text": "参数",
+              "type": "string"
+            },
+            {
+              "selector": "client_addr",
+              "text": "客户端",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "时间"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 165
+              },
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "主机"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "实例"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "命令"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "耗时(us)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 5000
+                    },
+                    {
+                      "color": "red",
+                      "value": 50000
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "客户端"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "参数"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "时间"
+          }
+        ]
+      }
+    },
+    {
+      "id": 23,
+      "type": "row",
+      "title": "错误追踪与日志定位",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "报错速率时间线 (按类型 kind)",
+      "description": "**数据口径**\n\n- 按错误类型 `kind` 堆叠展示 15s 窗口报错速率\n- 用于将报错爆发精准对齐上方 QPS / 延迟尖刺发生时刻",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 10,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (kind) (rate(aikv_error_replies_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s])) > 0",
+          "refId": "A",
+          "legendFormat": "{{kind}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "bars",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^CLUSTERDOWN$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ERR$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^WRONGPASS$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^NOAUTH$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^NOPROTO$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^WRONGTYPE$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^CROSSSLOT$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^TRYAGAIN$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^READONLY$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^BUSYKEY$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^NOSCRIPT$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^MOVED$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ASK$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "type": "bargauge",
+      "title": "报错类型累计 ($__range, 13 类)",
+      "description": "**数据口径**\n\n- `$__range` 窗口内 13 类 RESP 错误响应累计次数 (无采样丢弃)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 58,
+        "w": 7,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sort_desc(sum by (kind) (increase(aikv_error_replies_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__range])))",
+          "refId": "A",
+          "legendFormat": "{{kind}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "yellow",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 100
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^CLUSTERDOWN$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ERR$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^WRONGPASS$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^NOAUTH$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^NOPROTO$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^WRONGTYPE$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^CROSSSLOT$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^TRYAGAIN$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^READONLY$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^BUSYKEY$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^NOSCRIPT$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^MOVED$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^ASK$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "displayMode": "gradient",
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 26,
+      "type": "piechart",
+      "title": "失败命令 Top 10 占比 ($__range)",
+      "description": "**数据口径**\n\n- `$__range` 窗口内失败次数最多的前 10 个已识别命令 (不含未知命令与协议错)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 17,
+        "y": 58,
+        "w": 7,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sort_desc(topk(10, sum by (cmd) (increase(aikv_cmd_failed_calls_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__range])) > 0))",
+          "refId": "A",
+          "legendFormat": "{{cmd}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "donut",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 27,
+      "type": "table",
+      "title": "错误日志明细 (aikv_error)",
+      "description": "**数据口径**\n\n- 来自 OpenObserve `logs` 流中 `event = 'aikv_error'` 的错误响应记录（按 `host_name` 过滤，展示最近 50 条）\n- 进程侧对错误日志做了无锁限速采样（`<= 20 条/秒`），极端报错雪崩时需结合上方「报错统计」确认真实总数\n\n**错误类型分级颜色**\n\n- **红色（高危/故障）**：`CLUSTERDOWN` / `ERR` / `WRONGPASS` / `NOAUTH` / `NOPROTO`\n- **橙色（用法/状态异常）**：`WRONGTYPE` / `CROSSSLOT` / `TRYAGAIN` / `READONLY` / `BUSYKEY`\n- **黄色（可自愈提示）**：`NOSCRIPT`\n- **蓝色（路由重定向）**：`MOVED` / `ASK`\n\n**常见错误类型明细**\n\n- `ERR`：通用错误（语法、参数、未知命令）\n- `WRONGTYPE`：数据类型不匹配\n- `NOSCRIPT`：`EVALSHA` 脚本缓存未命中\n- `WRONGPASS` / `NOAUTH`：密码错误或未认证\n- `NOPROTO`：RESP 协议解析失败\n- `BUSYKEY`：目标键已存在冲突\n- `MOVED` / `ASK`：槽重定向（永久 / 迁移中临时）\n- `CROSSSLOT`：多键命令跨槽\n- `CLUSTERDOWN` / `TRYAGAIN` / `READONLY`：集群不可用 / 需重试 / 从库只读\n\n**排障提示**\n\n- **错误信息**：支持点击单元格放大查看完整报错文本，结合客户端 IP 定位业务调用方",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "openobserve-logs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 66,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "openobserve-logs"
+          },
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "url": "/api/default/_search",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\": {\"sql\": \"SELECT * FROM default WHERE event = 'aikv_error' AND host_name = '$host_name' ORDER BY _timestamp DESC LIMIT 50\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"from\": 0, \"size\": 50}}"
+          },
+          "root_selector": "hits",
+          "columns": [
+            {
+              "selector": "timestamp",
+              "text": "时间",
+              "type": "timestamp_epoch_s"
+            },
+            {
+              "selector": "host_name",
+              "text": "主机",
+              "type": "string"
+            },
+            {
+              "selector": "instance",
+              "text": "实例",
+              "type": "string"
+            },
+            {
+              "selector": "cmd",
+              "text": "命令",
+              "type": "string"
+            },
+            {
+              "selector": "kind",
+              "text": "错误类型",
+              "type": "string"
+            },
+            {
+              "selector": "error",
+              "text": "错误信息",
+              "type": "string"
+            },
+            {
+              "selector": "client_addr",
+              "text": "客户端",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "时间"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 165
+              },
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "主机"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "实例"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "命令"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "错误类型"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "CLUSTERDOWN": {
+                        "color": "red",
+                        "index": 0
+                      },
+                      "ERR": {
+                        "color": "red",
+                        "index": 1
+                      },
+                      "WRONGPASS": {
+                        "color": "red",
+                        "index": 2
+                      },
+                      "NOAUTH": {
+                        "color": "red",
+                        "index": 3
+                      },
+                      "NOPROTO": {
+                        "color": "red",
+                        "index": 4
+                      },
+                      "WRONGTYPE": {
+                        "color": "orange",
+                        "index": 5
+                      },
+                      "CROSSSLOT": {
+                        "color": "orange",
+                        "index": 6
+                      },
+                      "TRYAGAIN": {
+                        "color": "orange",
+                        "index": 7
+                      },
+                      "READONLY": {
+                        "color": "orange",
+                        "index": 8
+                      },
+                      "BUSYKEY": {
+                        "color": "orange",
+                        "index": 9
+                      },
+                      "NOSCRIPT": {
+                        "color": "yellow",
+                        "index": 10
+                      },
+                      "MOVED": {
+                        "color": "blue",
+                        "index": 11
+                      },
+                      "ASK": {
+                        "color": "blue",
+                        "index": 12
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "客户端"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "错误信息"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "时间"
+          }
+        ]
+      }
+    },
+    {
+      "id": 28,
+      "type": "row",
+      "title": "AiDb 写路径, 背压与压实",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 74,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 29,
+      "type": "stat",
+      "title": "Immutable MemTables",
+      "description": "排队等待 Flush 落盘的冻结内存表个数 (正常 0~1)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 75,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_immutable_memtables{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 2
+              },
+              {
+                "color": "red",
+                "value": 4
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 34
+        }
+      }
+    },
+    {
+      "id": 30,
+      "type": "stat",
+      "title": "Running Flushes",
+      "description": "采集瞬间正在执行 MemTable Flush 的后台任务数 (`max_background_flushes` 默认 2)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 75,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_running_flushes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 2
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 34
+        }
+      }
+    },
+    {
+      "id": 31,
+      "type": "stat",
+      "title": "Running Compactions",
+      "description": "采集瞬间正在执行 SST Compaction 的后台任务数 (`max_background_compactions` 默认 4)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 75,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_running_compactions{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 3
+              },
+              {
+                "color": "red",
+                "value": 4
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 34
+        }
+      }
+    },
+    {
+      "id": 32,
+      "type": "stat",
+      "title": "Active Snapshots",
+      "description": "当前活跃一致性快照数; 长期 >= 1 会阻止 Compaction 清理旧版本导致 SST 膨胀",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 75,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_snapshots{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 34
+        }
+      }
+    },
+    {
+      "id": 33,
+      "type": "stat",
+      "title": "窗口 LSM 写放大",
+      "description": "`$__range` 窗口内 `(Flush + Compaction 写入) / 逻辑写入` (不含 WAL, 1x~4x 属健康区间)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 75,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "(sum(increase(aidb_flush_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__range])) + sum(increase(aidb_compaction_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__range]))) / (sum(increase(aidb_logical_write_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__range])) > 0)",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:x",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 4
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 34
+        }
+      }
+    },
+    {
+      "id": 34,
+      "type": "stat",
+      "title": "窗口 Write Stall",
+      "description": "`$__range` 窗口内触发 Write Stall 背压总次数",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 75,
+        "w": 4,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(aidb_write_stall_count_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__range])))",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:次",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 34
+        }
+      }
+    },
+    {
+      "id": 35,
+      "type": "timeseries",
+      "title": "WriteStall 触发次数与 P99 阻塞耗时",
+      "description": "**数据口径**\n\n- 30s 桶柱状图展示四维背压 (`memtable` / `write_buffer_manager` / `l0_files` / `pending_compaction_bytes`) 触发次数与 `no_slowdown` 拒绝次数, 右轴圆点为对应 P99 阻塞耗时",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 78,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(sum by (kind) (increase(aidb_write_stall_count_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval])))",
+          "refId": "A",
+          "legendFormat": "{{kind}}",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(aidb_write_stall_no_slowdown_rejects_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval])))",
+          "refId": "B",
+          "legendFormat": "no_slowdown_reject",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (kind, le) (rate(aidb_write_stall_duration_us_bucket{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval]))) > 0",
+          "refId": "C",
+          "legendFormat": "{{kind}} P99",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:次",
+          "custom": {
+            "drawStyle": "bars",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "P99 阻塞耗时"
+              },
+              {
+                "id": "unit",
+                "value": "µs"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 8
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 100
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "30s"
+    },
+    {
+      "id": 36,
+      "type": "timeseries",
+      "title": "MemTable 锯齿, WBM 与软限流带宽",
+      "description": "**数据口径**\n\n- 左轴: 活跃 `active` MemTable 内存, 冻结 `immutable` MemTable (`all - active`) 与共享 `wbm` 总账 (默认上限 128 MiB)\n- 右轴: `Delay` 阶段令牌桶限流延迟写入带宽 (`delayed_bytes/s`)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 78,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_memtable_bytes{host_name=\"$host_name\", container_name=\"$container_name\", kind=\"active\"})",
+          "refId": "A",
+          "legendFormat": "active",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min(sum(aidb_memtable_bytes{host_name=\"$host_name\", container_name=\"$container_name\", kind=\"all\"}) - sum(aidb_memtable_bytes{host_name=\"$host_name\", container_name=\"$container_name\", kind=\"active\"}), 0)",
+          "refId": "B",
+          "legendFormat": "immutable",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_write_buffer_manager_used_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "C",
+          "legendFormat": "wbm",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aidb_write_stall_delayed_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[30s]))",
+          "refId": "D",
+          "legendFormat": "delayed_bytes/s",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "wbm"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(180, 180, 190, 0.75)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "软限流带宽"
+              },
+              {
+                "id": "unit",
+                "value": "Bps"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 37,
+      "type": "timeseries",
+      "title": "磁盘读写带宽拆解",
+      "description": "**数据口径**\n\n- 全正轴对比磁盘写入带宽 (`wal (=logical)`, `flush`, `compact_w`) 与 Compaction 读出带宽 (`compact_r` 虚线), 便于直接比较 `compact_r` 与 `compact_w` 瘦身效果\n- 开启 WAL 时 `logical_write_bytes` 与 `wal_written_bytes` 数值一致, 合并展示避免重复线",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 86,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aidb_wal_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "A",
+          "legendFormat": "wal (=logical)",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aidb_flush_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "B",
+          "legendFormat": "flush",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aidb_compaction_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "C",
+          "legendFormat": "compact_w",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aidb_compaction_read_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))",
+          "refId": "D",
+          "legendFormat": "compact_r",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "compact_r"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 38,
+      "type": "piechart",
+      "title": "磁盘写入构成 ($__range)",
+      "description": "**数据口径**\n\n- `$__range` 窗口内 WAL / Flush / Compaction 各自消耗的物理写入字节占比",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 86,
+        "w": 5,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(aidb_wal_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__range]))",
+          "refId": "A",
+          "legendFormat": "WAL",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(aidb_flush_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__range]))",
+          "refId": "B",
+          "legendFormat": "Flush",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(aidb_compaction_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__range]))",
+          "refId": "C",
+          "legendFormat": "Compaction",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "donut",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 39,
+      "type": "timeseries",
+      "title": "实时写放大趋势 (1m)",
+      "description": "**数据口径**\n\n- `total_wa` 含 WAL (`= 1 + lsm_wa`), `lsm_wa` 仅算 Flush + Compaction\n- `4x` 淡绿线为常规健康上界, `10x` 淡红线为高写放大告警线",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 17,
+        "y": 86,
+        "w": 7,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "(sum(rate(aidb_wal_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aidb_flush_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aidb_compaction_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) / (sum(rate(aidb_logical_write_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) > 0)",
+          "refId": "A",
+          "legendFormat": "total_wa",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "(sum(rate(aidb_flush_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aidb_compaction_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) / (sum(rate(aidb_logical_write_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) > 0)",
+          "refId": "B",
+          "legendFormat": "lsm_wa",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:x",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "rgba(115, 191, 105, 0.45)",
+                "value": null
+              },
+              {
+                "color": "rgba(115, 191, 105, 0.45)",
+                "value": 4
+              },
+              {
+                "color": "rgba(242, 73, 92, 0.55)",
+                "value": 10
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 40,
+      "type": "timeseries",
+      "title": "后台任务完成拆解 (互斥堆叠)",
+      "description": "**数据口径**\n\n- `aidb_compactions_total` 已包含全部压实子类型, 此处将 `regular_compact` 与 `tombstone` / `periodic` / `trivial_move` 互斥拆分堆叠, 柱高总和等于真实后台任务总次数",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 94,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(aidb_flushes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval])))",
+          "refId": "A",
+          "legendFormat": "flush",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min(round(sum(increase(aidb_compactions_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval]))) - round(sum(increase(aidb_tombstone_compactions_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval]))) - round(sum(increase(aidb_periodic_compactions_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval]))) - round(sum(increase(aidb_trivial_moves_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval]))), 0)",
+          "refId": "B",
+          "legendFormat": "regular_compact",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(aidb_tombstone_compactions_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval])))",
+          "refId": "C",
+          "legendFormat": "tombstone",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(aidb_periodic_compactions_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval])))",
+          "refId": "D",
+          "legendFormat": "periodic",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(aidb_trivial_moves_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval])))",
+          "refId": "E",
+          "legendFormat": "trivial_move",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:次",
+          "custom": {
+            "drawStyle": "bars",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "30s"
+    },
+    {
+      "id": 41,
+      "type": "timeseries",
+      "title": "底层 DbOp P99 延迟趋势 (1m)",
+      "description": "**数据口径**\n\n- `AiDb` 底层操作 P99 微秒延迟时间线 (`1m` 窗口防 1/64 读采样断线), 用于与左侧 Write Stall / Compaction 时间对齐",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 94,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (op, le) (rate(aidb_db_op_duration_us_bucket{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0",
+          "refId": "A",
+          "legendFormat": "{{op}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 42,
+      "type": "row",
+      "title": "AiDb 读缓存与 LSM 树形态",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 101,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 43,
+      "type": "bargauge",
+      "title": "全链路缓存有效率 (1m)",
+      "description": "**数据口径**\n\n- 横向对比从逻辑层 (`Keyspace` / `Lua`) 到存储层 (`BlockCache` 元数据与数据块 / `TableCache` / `Bloom Filter`) 六道防线的最新 1m 命中率",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 102,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(rate(aikv_keyspace_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / ((sum(rate(aikv_keyspace_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aikv_keyspace_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0)",
+          "refId": "A",
+          "legendFormat": "Keyspace Hit%",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(rate(aikv_eval_cache_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / ((sum(rate(aikv_eval_cache_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aikv_eval_cache_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0)",
+          "refId": "B",
+          "legendFormat": "Lua EVALSHA%",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(rate(aidb_block_cache_high_pri_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / ((sum(rate(aidb_block_cache_high_pri_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aidb_block_cache_high_pri_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0)",
+          "refId": "C",
+          "legendFormat": "BC HighPri%",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(rate(aidb_block_cache_data_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / ((sum(rate(aidb_block_cache_data_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aidb_block_cache_data_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0)",
+          "refId": "D",
+          "legendFormat": "BC Data%",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(rate(aidb_table_cache_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / ((sum(rate(aidb_table_cache_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aidb_table_cache_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0)",
+          "refId": "E",
+          "legendFormat": "TableCache%",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(rate(aidb_bloom_useful_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / ((sum(rate(aidb_bloom_useful_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aidb_bloom_false_positive_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0)",
+          "refId": "F",
+          "legendFormat": "Bloom Useful%",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "green",
+                "value": 90
+              }
+            ]
+          },
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 44,
+      "type": "timeseries",
+      "title": "核心缓存命中率趋势 (1m)",
+      "description": "**数据口径**\n\n- 1m 滑动窗口核心读缓存命中率趋势; `bc_high_pri` 跌落代表严重内存不足 (索引与 Bloom 块被淘汰)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 102,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(rate(aikv_keyspace_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / ((sum(rate(aikv_keyspace_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aikv_keyspace_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0)",
+          "refId": "A",
+          "legendFormat": "keyspace",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(rate(aidb_block_cache_high_pri_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / ((sum(rate(aidb_block_cache_high_pri_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aidb_block_cache_high_pri_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0)",
+          "refId": "B",
+          "legendFormat": "bc_high_pri",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(rate(aidb_block_cache_data_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / ((sum(rate(aidb_block_cache_data_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aidb_block_cache_data_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0)",
+          "refId": "C",
+          "legendFormat": "bc_data",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(rate(aidb_table_cache_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / ((sum(rate(aidb_table_cache_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aidb_table_cache_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0)",
+          "refId": "D",
+          "legendFormat": "table_hit",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(rate(aidb_bloom_useful_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / ((sum(rate(aidb_bloom_useful_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) + sum(rate(aidb_bloom_false_positive_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))) > 0)",
+          "refId": "E",
+          "legendFormat": "bloom_useful",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 45,
+      "type": "timeseries",
+      "title": "BlockCache & TableCache 水位与淘汰",
+      "description": "**数据口径**\n\n- 左轴: `BlockCache` 占用字节\n- 右轴: 每秒块淘汰速率 (`evictions/s`) 与 `TableCache` 已打开 SST 句柄数 (`table_entries`)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 102,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_block_cache_usage_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "legendFormat": "bc_usage",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(aidb_block_cache_evictions_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]))",
+          "refId": "B",
+          "legendFormat": "evictions/s",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_table_cache_entries{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "C",
+          "legendFormat": "table_entries",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "淘汰速率 (/s)"
+              },
+              {
+                "id": "unit",
+                "value": "ops"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "TableCache 句柄"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 46,
+      "type": "table",
+      "title": "ColumnFamily 存储与健康总览",
+      "description": "**数据口径**\n\n- 按列族 (`default` / `subkey` / `raft_meta`) 汇总当前估算 Key 数, SST 磁盘体积, Pending Compaction 字节, L0 文件数与总 SST 文件数",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 110,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (cf) (aidb_cf_estimate_keys{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (cf) (aidb_cf_sst_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (cf) (aidb_cf_pending_compaction_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "C",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (cf) (aidb_cf_level_files{host_name=\"$host_name\", container_name=\"$container_name\", level=\"L0\"})",
+          "refId": "D",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (cf) (aidb_cf_level_files{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "E",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "cf",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Time 1": true,
+              "Time 2": true,
+              "Time 3": true,
+              "Time 4": true,
+              "Time 5": true
+            },
+            "indexByName": {
+              "cf": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3,
+              "Value #D": 4,
+              "Value #E": 5
+            },
+            "renameByName": {
+              "cf": "列族 (CF)",
+              "Value #A": "估算 Key 数",
+              "Value #B": "SST 体积",
+              "Value #C": "Pending 字节",
+              "Value #D": "L0 文件数",
+              "Value #E": "总 SST 文件数"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "列族 (CF)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "估算 Key 数"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SST 体积"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pending 字节"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 1073741824
+                    },
+                    {
+                      "color": "red",
+                      "value": 17179869184
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "L0 文件数"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 12
+                    },
+                    {
+                      "color": "red",
+                      "value": 20
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "总 SST 文件数"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "SST 体积"
+          }
+        ]
+      }
+    },
+    {
+      "id": 47,
+      "type": "barchart",
+      "title": "LSM 金字塔层级文件分布 (L0..L6)",
+      "description": "**数据口径**\n\n- 按层级 `L0..L6` 与列族 `cf` 分组展示当前 SST 文件数\n- 健康形态应为自 `L0` 向下逐层放大的金字塔; 若 `L0` 柱子高耸说明 L0 -> L1 Compaction 积压",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 110,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (cf, level) (aidb_cf_level_files{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "cf",
+            "emptyValue": "zero",
+            "rowField": "level",
+            "valueField": "Value"
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "desc": false,
+                "field": "level"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "barRadius": 0,
+        "barWidth": 0.7,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "orientation": "vertical",
+        "showValue": "auto",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "xField": "level",
+        "xTickLabelRotation": 0
+      }
+    },
+    {
+      "id": 48,
+      "type": "timeseries",
+      "title": "L0 文件数 & Pending Compaction 趋势",
+      "description": "**数据口径**\n\n- 左轴: 各 CF `L0` SST 文件数; 淡黄线 (`20`) 与淡红线 (`36`) 对应 `AiKv` 默认 `level0_slowdown/stop_writes_trigger` 阈值\n- 右轴虚线: 各 CF `Pending Compaction` 字节",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 118,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (cf) (aidb_cf_level_files{host_name=\"$host_name\", container_name=\"$container_name\", level=\"L0\"})",
+          "refId": "A",
+          "legendFormat": "L0({{cf}})",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (cf) (aidb_cf_pending_compaction_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "B",
+          "legendFormat": "pending({{cf}})",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "min": 0,
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "rgba(250, 222, 42, 0.55)",
+                "value": 20
+              },
+              {
+                "color": "rgba(242, 73, 92, 0.6)",
+                "value": 36
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Pending Compaction"
+              },
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}
