@@ -1,0 +1,1391 @@
+{
+  "uid": "aidb-engine",
+  "title": "AiDb 存储引擎",
+  "description": "AiDb 存储引擎专项视角: 底层 DB 操作, 写放大与带宽, Write Stall 背压, 后台任务, SST 文件分布与读缓存",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "10s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "host_name",
+        "label": "Host",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "openobserve-prom"
+        },
+        "definition": "label_values(aikv_uptime_seconds, host_name)",
+        "query": {
+          "query": "label_values(aikv_uptime_seconds, host_name)",
+          "qryType": 1
+        },
+        "includeAll": false,
+        "multi": false,
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "container_name",
+        "label": "Container",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "openobserve-prom"
+        },
+        "definition": "label_values(aikv_uptime_seconds{host_name=\"$host_name\"}, container_name)",
+        "query": {
+          "query": "label_values(aikv_uptime_seconds{host_name=\"$host_name\"}, container_name)",
+          "qryType": 1
+        },
+        "includeAll": false,
+        "multi": false,
+        "refresh": 2,
+        "sort": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "底层 DB 操作",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "DB 操作速率 (ops/s)",
+      "description": "**数据口径**\n\n- 统计 `AiDb` 存储引擎底层接口的每秒调用次数（15s 窗口 `rate`，`> 0` 过滤未调用的零值操作）\n- 涵盖 10 类原语：`Get`、`MultiGet`、`KeyExists`、`Put`、`Delete`、`DeleteRange`、`Merge`、`WriteBatch`、`Snapshot`、`Iter`\n\n**排障指南**\n\n- **DB 操作远高于上层命令 QPS**：说明上层存在放大（如 `MGET`/`HGETALL`/`SCAN` 或 Lua 循环触发大量底层读写）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (op) (rate(aidb_db_op_count_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s])) > 0",
+          "legendFormat": "{{op}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "DB 操作 P99 延迟",
+      "description": "**数据口径**\n\n- 基于 15s 窗口 `aidb_db_op_duration_us_bucket` 计算各底层操作的 **P99 微秒耗时**（`> 0` 过滤无调用 `NaN`）\n\n**排障指南**\n\n- **上层命令慢但 DB 操作不慢**：耗时在协议解析、RESP 编码、Lua 沙箱或锁等待\n- **`Get` / `MultiGet` P99 飙高**：对照下方 `BlockCache 命中率` 与 `各 CF 层级文件数`（L0 过多会导致读放大）\n- **`WriteBatch` / `Put` P99 飙高**：对照下方 `Write Stall`（WAL 刷盘或 MemTable/L0 背压阻塞）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (op, le) (rate(aidb_db_op_duration_us_bucket{host_name=\"$host_name\", container_name=\"$container_name\"}[15s]))) > 0",
+          "legendFormat": "{{op}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "row",
+      "title": "写放大与带宽",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "实时写放大倍数",
+      "description": "**数据口径**\n\n- 采用 **1m 平滑窗口**计算写放大倍数（滤除 Flush/Compaction 突发刷盘造成的短时尖峰，与右侧 15s 瞬时带宽拆解互补；分母 `> 0` 避免无写入时画假 0）：\n  - **total_wa**：`(WAL + Flush + Compaction 写入字节) / 逻辑写入字节`，反映物理总写放大\n  - **lsm_wa**：`(Flush + Compaction 写入字节) / 逻辑写入字节`，剔除 WAL 后纯 LSM 树自身的写放大\n\n**排障指南**\n\n- **淡绿实线 (`4x` 合理参考线)**：开启 WAL 时 `total_wa` 通常比 `lsm_wa` 高约 `1.0x`；常规写入稳态下，`lsm_wa` 处于 `1x ~ 4x` 属健康合理区间\n- **淡红实线 (`10x` 告警线)**：`lsm_wa` 长期超过 `10x` 说明写放大明显偏高，常见于高频随机覆盖写、L0/L1 触发频繁小 Compaction 或 Tombstone 堆积",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "(rate(aidb_wal_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) + rate(aidb_flush_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) + rate(aidb_compaction_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / (rate(aidb_logical_write_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) > 0)",
+          "legendFormat": "total_wa",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "(rate(aidb_flush_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) + rate(aidb_compaction_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) / (rate(aidb_logical_write_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) > 0)",
+          "legendFormat": "lsm_wa",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:x",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "rgba(115, 191, 105, 0.45)"
+              },
+              {
+                "value": 4,
+                "color": "rgba(115, 191, 105, 0.45)"
+              },
+              {
+                "value": 10,
+                "color": "rgba(242, 73, 92, 0.55)"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "写入与压实带宽拆解",
+      "description": "**通俗理解**\n\n- 这里的“带宽”指 **每秒读写磁盘的数据流量（MB/s 或 KB/s）**。它把左图抽象的“写放大倍数”拆开，让你看清磁盘 I/O 到底花在了哪一步：\n  - **logical（虚线基准）**：客户端每秒想写入多少数据（开启 WAL 时与 `wal` 数值基本重合，属正常口径）\n  - **wal（前门记账）**：为了防断电，每次写入先顺序追加到 WAL 日志文件的速度\n  - **flush（内存刷盘）**：内存 MemTable 写满后，批量倒进磁盘生成 L0 SST 文件的速度（脉冲式出现）\n  - **compact_r / compact_w（后台整理/压实）**：后台合并多层 SST 文件、清理重复覆盖与过期墓碑时，从磁盘**读出旧文件 (`compact_r`)** 与 **写出新文件 (`compact_w`)** 的速度\n\n**排障指南**\n\n- **`compact_r` > `compact_w`**：说明合并有效清除了大量重复覆盖或删除墓碑，数据变瘦了\n- **`compact_w` + `compact_r` 长期占满磁盘带宽**：后台整理太猛，会直接抢占前台 `wal` 落盘和业务读请求的磁盘 I/O，拖慢 P99 延迟",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(aidb_logical_write_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s])",
+          "legendFormat": "logical",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(aidb_wal_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s])",
+          "legendFormat": "wal",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(aidb_flush_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s])",
+          "legendFormat": "flush",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(aidb_compaction_written_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s])",
+          "legendFormat": "compact_w",
+          "range": true,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(aidb_compaction_read_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[15s])",
+          "legendFormat": "compact_r",
+          "range": true,
+          "refId": "E"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "logical"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(180, 180, 190, 0.75)"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Write Stall 背压",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Write Stall 触发与 P99 耗时",
+      "description": "**数据口径**\n\n- 采用 **30s 不重叠时间桶（`$__interval`）** 的双 Y 轴联动图（次数保留 `0` 基线确认采集存活，仅 `P99` 耗时加 `> 0` 过滤避免无背压时画假 0）：**柱子（左轴）** 表示触发次数，**同位置圆点（右轴）** 表示对应的 `P99` 单次阻塞耗时：\n  - **`memtable`**：单个 CF 等待刷盘的 Immutable MemTable 数量达到上限，新写入暂停等待 Flush 完成\n  - **`write_buffer_manager`**：全库共享写缓冲（`WriteBufferManager`）总内存达到阈值，触发全局写入限流等待刷盘释放内存\n  - **`l0_files`**：L0 层 SST 文件数超过阈值（Slowdown / Stop），引擎主动卡住写入以等待 L0 -> L1 Compaction，防止读放大雪崩\n  - **`pending_compaction_bytes`**：后台待压实数据量积压超限，触发背压降速以免压实队列和磁盘彻底失控\n  - **`no_slowdown_reject`**：开启 `no_slowdown` 的写入在遇到上述背压时不等待、直接被拒绝报错的次数\n\n**排障指南**\n\n- **圆点在数百毫秒 (`ms`)**：突发写入触发短时等待 Flush 完成；**持续数秒 (`s`)**：后台严重阻塞，前台写延迟会同步恶化\n- `memtable` / `write_buffer_manager` 异常看右侧 **`MemTable & WriteBuffer 内存`** 与 Flush 速率；`l0_files` / `pending_compaction_bytes` 异常看 **`各 CF 层级文件数`**",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(sum by (kind) (increase(aidb_write_stall_count_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval])))",
+          "legendFormat": "{{kind}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(increase(aidb_write_stall_no_slowdown_rejects_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval]))",
+          "legendFormat": "no_slowdown_reject",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (kind, le) (rate(aidb_write_stall_duration_us_bucket{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval]))) > 0",
+          "legendFormat": "{{kind}} P99",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:次",
+          "custom": {
+            "drawStyle": "bars",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "P99 耗时"
+              },
+              {
+                "id": "unit",
+                "value": "µs"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 8
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 100
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "30s"
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Write Stall 延迟写入带宽",
+      "description": "**数据口径**\n\n- 统计 **30s 窗口内** 因触发 **软限流（`Delay` 阶段，令牌桶降速放行）** 而被延迟的写入字节速率（`B/s`，`0` 表示当前未触发软限流）。\n- **注意区分**：`Delay` 仅在 `l0_files` 达到 slowdown 阈值或 `pending_compaction_bytes` 达到软上限时触发；`memtable` / `write_buffer_manager` 属于 `Stop` 硬停顿（直接阻塞等待），不会计入本指标。\n\n**排障指南**\n\n- 一旦出现曲线，说明 L0 文件或待压实字节已开始积压限速，需对照下方 **`各 CF 层级文件数`** 与 **`后台任务并发数`** 检查 Compaction 吞吐是否跟不上",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 19,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(aidb_write_stall_delayed_bytes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[30s])",
+          "legendFormat": "delayed_bytes",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "MemTable & WriteBuffer 内存",
+      "description": "**数据口径**\n\n- 拆解写入缓冲内存构成（`1024` 进制 `MiB`）：\n  - **`active`**：当前正在接收前台写入的活跃 MemTable 内存\n  - **`immutable`**：通过 `all - active` 算出的不可变 MemTable 内存，即已写满、正在排队等 Flush 落盘的内存\n  - **`wbm`（虚线基准）**：全库共享写缓冲（`WriteBufferManager`）总账（默认上限 `128 MiB`，正常开启时约等于 `active + immutable`）\n\n**排障指南**\n\n- **健康状态**：`active` 呈周期性锯齿（涨到阈值 -> 切换并 Flush 回落），`immutable` 短暂抬头后快速归 `0`\n- **异常信号**：`immutable` 持续攀升不落或 `wbm` 长期顶近 `128 MiB`，说明后台 Flush 来不及刷盘，会直接触发左侧 **`Write Stall (memtable / write_buffer_manager)`**",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 19,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_memtable_bytes{host_name=\"$host_name\", container_name=\"$container_name\", kind=\"active\"}",
+          "legendFormat": "active",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_memtable_bytes{host_name=\"$host_name\", container_name=\"$container_name\", kind=\"all\"} - aidb_memtable_bytes{host_name=\"$host_name\", container_name=\"$container_name\", kind=\"active\"}",
+          "legendFormat": "immutable",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_write_buffer_manager_used_bytes{host_name=\"$host_name\", container_name=\"$container_name\"}",
+          "legendFormat": "wbm",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "wbm"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(180, 180, 190, 0.75)"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "后台任务与 LSM 状态",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "后台任务并发数",
+      "description": "**数据口径**\n\n- 统计采集瞬间正在后台执行中的整数并发线程任务数（Gauge 瞬时快照）：\n  - **`running_flushes`**：正在执行 MemTable 刷盘（写入 L0 SST）的任务数\n  - **`running_compactions`**：正在执行多层 SST 合并整理的任务数\n- **采样提示**：单次短任务（数百毫秒）可能落在 `15s` 采集间隔之间，因此平时看到 `0` 属正常，需结合右侧 **`后台任务完成速率`** 一起看。\n\n**排障指南**\n\n- 若 `running_flushes` / `running_compactions` **长期高位打满不回落**，说明后台磁盘 I/O 或并发线程数已饱和，需警惕前排 `immutable` 堆积或 L0 文件膨胀引发 Write Stall",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_running_flushes{host_name=\"$host_name\", container_name=\"$container_name\"}",
+          "legendFormat": "running_flushes",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_running_compactions{host_name=\"$host_name\", container_name=\"$container_name\"}",
+          "legendFormat": "running_compactions",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "后台任务完成次数",
+      "description": "**数据口径**\n\n- 采用 **30s 不重叠时间桶（`$__interval`）** 的柱状图统计已完成后台任务次数（`round` 取整）：\n  - **`flush`**：MemTable 刷盘生成 L0 SST 的次数\n  - **`compact`**：常规多层 SST 合并压实次数\n  - **`tombstone`**：因 `DEL` 或 TTL 过期产生大量删除标记（Tombstone）触发的清理压实次数\n  - **`periodic`**：文件长时间未合并触发的周期性压实次数\n  - **`trivial_move`**：SST 键范围与目标层无重叠时，零拷贝直接下移层级的次数\n\n**排障指南**\n\n- 与左侧 **`后台任务并发数`** 互补（左侧看瞬间并发，本图不漏任何一次短任务）；若 `tombstone` 占比很高，说明业务存在大量删改/过期写，会推高 Row 2 写放大",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(increase(aidb_flushes_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval]))",
+          "legendFormat": "flush",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(increase(aidb_compactions_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval]))",
+          "legendFormat": "compact",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(increase(aidb_tombstone_compactions_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval]))",
+          "legendFormat": "tombstone",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(increase(aidb_periodic_compactions_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval]))",
+          "legendFormat": "periodic",
+          "range": true,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "round(increase(aidb_trivial_moves_total{host_name=\"$host_name\", container_name=\"$container_name\"}[$__interval]))",
+          "legendFormat": "trivial_move",
+          "range": true,
+          "refId": "E"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:次",
+          "custom": {
+            "drawStyle": "bars",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "30s"
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Immutable, Snapshot & TableCache",
+      "description": "**数据口径**\n\n- 采用 **双 Y 轴** 避免量级悬殊互相压扁：\n  - **`imm_memtables`（左轴）**：排队等待 Flush 的不可变 MemTable 个数（正常 `0 ~ 1`）\n  - **`snapshots`（左轴）**：当前引擎持有的活跃快照数（来自 `SCAN`、备份等长读操作）\n  - **`table_cache_entries`（右轴虚线）**：已打开并缓存在内存中的 SST 文件句柄条目数\n\n**排障指南**\n\n- **`imm_memtables` 长期 `> 1`**：Flush 刷盘积压，即将触发 Write Stall\n- **`snapshots` 长期 `>= 1` 不归零**：说明存在未释放的长快照，会阻塞 Compaction 清理旧版本数据，导致右侧 SST 体积虚高\n- **`table_cache_entries` 持续涨满上限**：SST 碎文件过多，易引发 TableCache 句柄频繁淘汰（对照 Row 5 `各 CF 层级文件数`）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_immutable_memtables{host_name=\"$host_name\", container_name=\"$container_name\"}",
+          "legendFormat": "imm_memtables",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_snapshots{host_name=\"$host_name\", container_name=\"$container_name\"}",
+          "legendFormat": "snapshots",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_table_cache_entries{host_name=\"$host_name\", container_name=\"$container_name\"}",
+          "legendFormat": "table_cache_entries",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "table_cache_entries"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "TableCache 条目"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "各 CF SST 总量与 Pending",
+      "description": "**数据口径**\n\n- 按 ColumnFamily（`default` 主 KV、`subkey` 集合元素、`raft_meta` 集群元数据）展示磁盘占用与积压估算（`1024` 进制）：\n  - **`sst({{cf}})`（实线）**：当前已落盘的所有层级 SST 文件总体积\n  - **`pending({{cf}})`（虚线）**：估算的待 Compaction 压实数据字节量\n\n**排障指南**\n\n- **`pending` 持续走高不回落**：说明后台 Compaction 吞吐跟不上写入，接近软/硬上限会触发 Row 3 `pending_compaction_bytes` Write Stall\n- **`sst` 体积异常膨胀（业务 Key 数未涨）**：检查左侧 `snapshots` 是否卡住未释放，或查看 Row 5 `各 CF 层级文件数` 确认是否 L0/L1 堆积",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_cf_sst_bytes{host_name=\"$host_name\", container_name=\"$container_name\"}",
+          "legendFormat": "sst({{cf}})",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_cf_pending_compaction_bytes{host_name=\"$host_name\", container_name=\"$container_name\"}",
+          "legendFormat": "pending({{cf}})",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^pending\\(/"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "row",
+      "title": "SST 文件与读缓存",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "各 CF 层级文件数",
+      "description": "**数据口径**\n\n- 统计各 ColumnFamily (`cf`) 每一层（`L0`..`L6`）当前持有的 SST 文件数（`> 0` 过滤无文件的空层级，保持图例精简）\n\n**排障指南**\n\n- **`L0` 文件数异常飙高**：L0 文件键范围相互重叠，点查与范围扫描都要逐个扫所有 L0 文件，读放大与 CPU 开销急剧增加\n- **健康形态**：呈现从上到下逐层增大的金字塔结构，`L0` 保持在个位数可控区间",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_cf_level_files{host_name=\"$host_name\", container_name=\"$container_name\"} > 0",
+          "legendFormat": "{{cf}} {{level}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "BlockCache 命中率",
+      "description": "**数据口径**\n\n- 统计 `BlockCache` 分层命中率（**1m 平滑窗口** `rate`，分母 `> 0` 避免无读请求时画假 0）：\n  - **`high_pri`**：Index / Bloom Filter 元数据块（应长期接近 `100%`）\n  - **`data`**：SST 数据块命中率\n  - **`total`**：整体总命中率\n\n**排障指南**\n\n- 若 `high_pri` 跌破 `95%` 或 `data` 明显下滑，对照下方 **`BlockCache 容量与淘汰`** 检查是否缓存容量顶满并发生剧烈淘汰",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 45,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * rate(aidb_block_cache_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) / ((rate(aidb_block_cache_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) + rate(aidb_block_cache_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) > 0)",
+          "legendFormat": "total",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * rate(aidb_block_cache_high_pri_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) / ((rate(aidb_block_cache_high_pri_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) + rate(aidb_block_cache_high_pri_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) > 0)",
+          "legendFormat": "high_pri",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * rate(aidb_block_cache_data_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) / ((rate(aidb_block_cache_data_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) + rate(aidb_block_cache_data_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) > 0)",
+          "legendFormat": "data",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "BlockCache 容量与淘汰",
+      "description": "**数据口径**\n\n- 采用 **双 Y 轴** 联动观测 `BlockCache` 水位与驱逐压力：\n  - **`usage_bytes`（左轴，`1024` 进制）**：`BlockCache` 当前实际占用的内存字节数\n  - **`evictions/s`（右轴，`ops/s`）**：1m 窗口内每秒发生缓存块淘汰（驱逐旧块）的速率\n\n**排障指南**\n\n- **容量顶满上限且 `evictions/s` 持续高企，同时右侧命中率下滑**：说明缓存空间不足以装下热数据集，正在发生缓存抖动（Thrashing），可适当调大 `block_cache_bytes`",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "aidb_block_cache_usage_bytes{host_name=\"$host_name\", container_name=\"$container_name\"}",
+          "legendFormat": "usage_bytes",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(aidb_block_cache_evictions_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])",
+          "legendFormat": "evictions/s",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "淘汰速率"
+              },
+              {
+                "id": "unit",
+                "value": "ops"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "TableCache & Bloom 有效率",
+      "description": "**数据口径**\n\n- 采用 **1m 平滑窗口**计算 SST 句柄缓存与布隆过滤器有效率（分母 `> 0` 保护）：\n  - **`table_hit%`**：SST 文件句柄/Reader 缓存命中率\n  - **`bloom_useful%`**：Bloom Filter 成功拦截不存在 Key 点查的比例\n\n**排障指南**\n\n- **`table_hit%` 持续偏低**：说明 `max_open_files` / TableCache 容量偏小，引擎频繁 `open`/`close` SST 文件\n- **`bloom_useful%` 正常应稳定在 `99%` 左右**（受 Bloom Filter 默认约 `1%` 误判率决定）；若显著下降需检查 SST 是否缺少 Bloom Filter 或参数异常",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 53,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * rate(aidb_table_cache_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) / ((rate(aidb_table_cache_hits_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) + rate(aidb_table_cache_misses_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) > 0)",
+          "legendFormat": "table_hit%",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * rate(aidb_bloom_useful_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) / ((rate(aidb_bloom_useful_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m]) + rate(aidb_bloom_false_positive_total{host_name=\"$host_name\", container_name=\"$container_name\"}[1m])) > 0)",
+          "legendFormat": "bloom_useful%",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}
