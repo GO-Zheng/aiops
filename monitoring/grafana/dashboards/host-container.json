@@ -1,0 +1,1049 @@
+{
+  "uid": "host-container",
+  "title": "容器与宿主机资源",
+  "description": "宿主机 CPU / 负载 / 内存 / 磁盘 / 网络与容器 cgroup 资源监控",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "10s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "host_name",
+        "label": "Host",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "openobserve-prom"
+        },
+        "definition": "label_values(system_cpu_load_average_1m, host_name)",
+        "query": {
+          "query": "label_values(system_cpu_load_average_1m, host_name)",
+          "qryType": 1
+        },
+        "includeAll": false,
+        "multi": false,
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "container_name",
+        "label": "Container",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "openobserve-prom"
+        },
+        "definition": "label_values(container_cpu_utilization{host_name=\"$host_name\"}, container_name)",
+        "query": {
+          "query": "label_values(container_cpu_utilization{host_name=\"$host_name\"}, container_name)",
+          "qryType": 1
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "宿主机 CPU 与内存",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "CPU 总利用率",
+      "description": "**数据口径**\n\n- 统计宿主机整体非空闲 CPU 时间占比（`100% - idle%`，15s 窗口）\n- **淡红实线 (`80%`)**：宿主机高负载参考警戒线\n\n**排障指南**\n\n- 总利用率接近 `80% ~ 100%` 时，结合右侧 **`CPU 分项拆解`** 区分是业务计算高（`user`）、内核调度高（`system`）还是磁盘瓶颈（`wait`）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * (1 - sum(rate(system_cpu_time{host_name=\"$host_name\", state=\"idle\"}[15s])) / sum(rate(system_cpu_time{host_name=\"$host_name\"}[15s])))",
+          "legendFormat": "total_cpu%",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "rgba(115, 191, 105, 0.4)"
+              },
+              {
+                "value": 80,
+                "color": "rgba(242, 73, 92, 0.55)"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "CPU 分项拆解",
+      "description": "**数据口径**\n\n- 按内核态分类拆解非空闲 CPU 占比：\n  - **`user`**：用户态进程消耗（`aikv`、`aidb` 编码与压缩等）\n  - **`system`**：内核态消耗（网络协议栈、系统调用、锁竞争）\n  - **`wait` (`iowait`)**：CPU 空等磁盘 I/O 完成的时间占比\n  - **`softirq` / `irq`**：软/硬中断处理（高网络 PPS 压测时易升高）\n\n**排障指南**\n\n- **`wait` 持续偏高**：磁盘 I/O 成为瓶颈，对照下方 **`磁盘 I/O 忙碌度`** 与 `AiDb` 写放大面板\n- **`softirq` 偏高**：网络收发包过密，核对网卡中断绑定或包速率",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum by (state) (rate(system_cpu_time{host_name=\"$host_name\", state!=\"idle\"}[15s])) / on() group_left sum(rate(system_cpu_time{host_name=\"$host_name\"}[15s]))",
+          "legendFormat": "{{state}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "系统负载 (Load 1m / 5m / 15m)",
+      "description": "**数据口径**\n\n- 统计宿主机 1 分钟、5 分钟、15 分钟平均负载（含处于可运行态与不可中断 D 状态等待 I/O 的线程数）\n\n**排障指南**\n\n- 若 Load 持续高于宿主机 CPU 逻辑核数，且 `CPU 总利用率` 并不高，通常说明大量线程卡在磁盘 I/O（`D` 状态）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "system_cpu_load_average_1m{host_name=\"$host_name\"}",
+          "legendFormat": "load_1m",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "system_cpu_load_average_5m{host_name=\"$host_name\"}",
+          "legendFormat": "load_5m",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "system_cpu_load_average_15m{host_name=\"$host_name\"}",
+          "legendFormat": "load_15m",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "宿主机内存分布",
+      "description": "**数据口径**\n\n- 按状态拆解宿主机物理内存分布（`1024` 进制）：\n  - **`used`**：进程实际占用的匿名内存等\n  - **`cached` / `buffered`**：Linux 内核 Page Cache 与块缓冲（可随时被回收，但对冷读加速极关键）\n  - **`free`**：完全空闲内存\n\n**排障指南**\n\n- 关注 `free + cached` 可用余量；若 `used` 逼近总物理内存且 `cached` 被压缩到极低，系统将频繁换页或触发 OOM",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (state) (system_memory_usage{host_name=\"$host_name\"})",
+          "legendFormat": "{{state}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "宿主机磁盘与网络",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "磁盘读写吞吐",
+      "description": "**数据口径**\n\n- 统计宿主机各块设备（`device`）15s 窗口内的读写字节速率（`B/s`）\n\n**排障指南**\n\n- 可与 **`AiDb 存储引擎`** 的 `写入与压实带宽拆解` 对照，核对物理落盘吞吐是否已接近磁盘硬件上限",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (device, direction) (rate(system_disk_io{host_name=\"$host_name\"}[15s]))",
+          "legendFormat": "{{device}} {{direction}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "磁盘 IOPS",
+      "description": "**数据口径**\n\n- 统计宿主机各块设备每秒完成的读写 I/O 操作次数（`IOPS`）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (device, direction) (rate(system_disk_operations{host_name=\"$host_name\"}[15s]))",
+          "legendFormat": "{{device}} {{direction}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "iops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "磁盘 I/O 忙碌度",
+      "description": "**数据口径**\n\n- 统计每块磁盘设备每秒处于 I/O 活跃忙碌的时间比例（`s/s`，接近 `1.0` 表示该设备队列长期饱和无空闲）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (device) (rate(system_disk_io_time{host_name=\"$host_name\"}[15s]))",
+          "legendFormat": "{{device}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "文件系统用量",
+      "description": "**数据口径**\n\n- 按挂载点（`mountpoint`）统计磁盘空间使用状态（`used` / `free` / `reserved`）\n\n**排障指南**\n\n- 关注数据盘挂载点 `free` 余量，Compact 期间需要额外的临时空间容纳新旧 SST 文件",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (mountpoint, state) (system_filesystem_usage{host_name=\"$host_name\"})",
+          "legendFormat": "{{mountpoint}} {{state}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "网络吞吐 (排除 lo)",
+      "description": "**数据口径**\n\n- 统计宿主机物理网卡（排除回环 `lo`）15s 窗口内的收发带宽（`B/s`）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (device, direction) (rate(system_network_io{host_name=\"$host_name\", device!=\"lo\"}[15s]))",
+          "legendFormat": "{{device}} {{direction}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "网络包速率与丢包 (排除 lo)",
+      "description": "**数据口径**\n\n- 采用 **双 Y 轴**（排除 `lo`）：\n  - **左轴（实线）**：网卡每秒收发数据包速率（`pps`）\n  - **右轴（圆点，`> 0`）**：网卡丢包速率（`drop/s`，平时无丢包不显示）\n\n**排障指南**\n\n- 一旦右轴出现 `drop` 散点，说明网卡队列或内核缓冲区溢出，会引发上层 TCP 重传与延迟毛刺",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (device, direction) (rate(system_network_packets{host_name=\"$host_name\", device!=\"lo\"}[15s]))",
+          "legendFormat": "pps {{device}} {{direction}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (device, direction) (rate(system_network_dropped{host_name=\"$host_name\", device!=\"lo\"}[15s])) > 0",
+          "legendFormat": "drop {{device}} {{direction}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "丢包速率 (drop/s)"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 7
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "容器与 cgroup 资源",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "容器 CPU 利用率",
+      "description": "**数据口径**\n\n- 统计所选容器在 cgroup 维度下的 CPU 利用率（`%`，支持顶部 `$container_name` 多选对比同机容器）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "container_cpu_utilization{host_name=\"$host_name\", container_name=~\"$container_name\"}",
+          "legendFormat": "{{container_name}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "容器 CPU Throttling 限流",
+      "description": "**数据口径**\n\n- 采用 **双 Y 轴** 监控容器触发 cgroup CFS CPU 配额限流的情况：\n  - **左轴（实线，`ops/s`）**：每秒被限流的调度周期数（`throttled_periods`）\n  - **右轴（虚线，`ms/s`）**：每秒累计被冻结等待配额恢复的毫秒数（`throttled_time`）\n\n**排障指南**\n\n- 容器 CPU 还没打满宿主机却频繁出现高 Throttling，说明容器 `cpus` 配额过紧，会导致业务 P99/P999 尾延迟无端飙高",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 43,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(container_cpu_throttling_data_throttled_periods{host_name=\"$host_name\", container_name=~\"$container_name\"}[15s])",
+          "legendFormat": "periods/s {{container_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "rate(container_cpu_throttling_data_throttled_time{host_name=\"$host_name\", container_name=~\"$container_name\"}[15s]) / 1000000",
+          "legendFormat": "ms/s {{container_name}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "限流耗时 (ms/s)"
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "容器内存用量与 PageCache",
+      "description": "**数据口径**\n\n- 统计容器 cgroup 内存构成（`1024` 进制）：\n  - **`used`（实线）**：cgroup 总内存用量（含进程 RSS + 容器内 Page Cache）\n  - **`limit`（虚线）**：容器内存硬上限（超出将被 OOM Killer 杀死）\n  - **`page_cache`**：`memory.file` 文件页缓存（读 SST 文件时增长，内存紧张时内核会自动回收）",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "container_memory_usage_total{host_name=\"$host_name\", container_name=~\"$container_name\"}",
+          "legendFormat": "used {{container_name}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "container_memory_usage_limit{host_name=\"$host_name\", container_name=~\"$container_name\"}",
+          "legendFormat": "limit {{container_name}}",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "container_memory_file{host_name=\"$host_name\", container_name=~\"$container_name\"}",
+          "legendFormat": "page_cache {{container_name}}",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "容器块设备读写速率",
+      "description": "**数据口径**\n\n- 按容器与读写方向（`Read` / `Write`）统计 cgroup 块设备 I/O 吞吐速率（`B/s`）\n\n**排障指南**\n\n- 用于定位宿主机磁盘被打满时，究竟是哪一个容器的读或写导致的",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 51,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum by (container_name, operation) (rate(container_blockio_io_service_bytes_recursive{host_name=\"$host_name\", container_name=~\"$container_name\"}[15s]))",
+          "legendFormat": "{{container_name}} {{operation}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}
