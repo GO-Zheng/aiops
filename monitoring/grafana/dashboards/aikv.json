@@ -466,7 +466,7 @@
       "gridPos": {
         "x": 0,
         "y": 4,
-        "w": 6,
+        "w": 5,
         "h": 3
       },
       "targets": [
@@ -524,9 +524,9 @@
         "uid": "openobserve-prom"
       },
       "gridPos": {
-        "x": 6,
+        "x": 5,
         "y": 4,
-        "w": 6,
+        "w": 5,
         "h": 3
       },
       "targets": [
@@ -584,9 +584,9 @@
         "uid": "openobserve-prom"
       },
       "gridPos": {
-        "x": 12,
+        "x": 10,
         "y": 4,
-        "w": 6,
+        "w": 5,
         "h": 3
       },
       "targets": [
@@ -635,6 +635,74 @@
       }
     },
     {
+      "id": 55,
+      "type": "stat",
+      "title": "WAL 当前占用",
+      "description": "DataDB 当前存活 `WAL` 文件总大小 (含活跃与归档 `WAL`), 与 **LSM 总存储 (SST)** 之和近似等于数据目录真实磁盘占用; 多列族写入时通常在 `max_total_wal_size` (**512 MiB**) 下呈周期性锯齿回落.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 4,
+        "w": 5,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_wal_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 402653184
+              },
+              {
+                "color": "red",
+                "value": 536870912
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "text": {
+          "valueSize": 44
+        }
+      }
+    },
+    {
       "id": 2,
       "type": "stat",
       "title": "运行时长",
@@ -644,9 +712,9 @@
         "uid": "openobserve-prom"
       },
       "gridPos": {
-        "x": 18,
+        "x": 20,
         "y": 4,
-        "w": 6,
+        "w": 4,
         "h": 3
       },
       "targets": [
@@ -4120,13 +4188,153 @@
       }
     },
     {
+      "id": 56,
+      "type": "timeseries",
+      "title": "WAL 当前磁盘占用",
+      "description": "监控 `DataDB` 当前存活 `WAL` 文件总字节数 (含活跃与归档 `WAL`):\n- `wal_bytes`: 当前尚未被安全回收的 `WAL` 磁盘总占用\n\n**基准参考线**\n- **淡黄直线**: **384 MiB** (接近冷列族强制刷盘触发水位)\n- **淡红直线**: **512 MiB** (默认 `max_total_wal_size` 上限)\n\n**排障指南**\n- 呈周期性锯齿上升后陡降属于多列族共享 `WAL` 正常回收 (稀疏列族钉住旧 `WAL`, 触及上限触发强制 Flush 后释放)\n- 若长期顶破 **512 MiB** 不回落, 排查冷列族后台 **Flush** 是否阻塞或 **Checkpoint** 保护窗口未释放",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 101,
+        "w": 16,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_wal_bytes{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "legendFormat": "wal_bytes",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "rgba(250, 222, 42, 0.55)",
+                "value": 402653184
+              },
+              {
+                "color": "rgba(242, 73, 92, 0.55)",
+                "value": 536870912
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 57,
+      "type": "timeseries",
+      "title": "WAL 存活文件数",
+      "description": "监控当前尚未回收的 `WAL` 物理文件个数 (含 1 个正在追加的活跃 `WAL` 与若干等待回收的归档 `WAL`):\n- `wal_files`: 当前存活 `wal_*.log` 文件总数\n\n**排障指南**\n- 若 `wal_bytes` 增长但 `wal_files` 长期为 **1**, 说明单文件处于高频大写入\n- 若 `wal_files` 持续增多, 说明稀疏列族长期未达刷盘阈值而钉住了多份历史归档 `WAL`, 会在触及 `max_total_wal_size` 时由引擎自动强刷回收",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 101,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "editorMode": "code",
+          "expr": "sum(aidb_wal_files{host_name=\"$host_name\", container_name=\"$container_name\"})",
+          "refId": "A",
+          "legendFormat": "wal_files",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1.5,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
       "id": 42,
       "type": "row",
       "title": "AiDb 读缓存与 LSM",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 101,
+        "y": 108,
         "w": 24,
         "h": 1
       },
@@ -4143,7 +4351,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 102,
+        "y": 109,
         "w": 8,
         "h": 8
       },
@@ -4273,7 +4481,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 102,
+        "y": 109,
         "w": 8,
         "h": 8
       },
@@ -4384,7 +4592,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 102,
+        "y": 109,
         "w": 8,
         "h": 8
       },
@@ -4532,7 +4740,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 110,
+        "y": 117,
         "w": 12,
         "h": 8
       },
@@ -4810,7 +5018,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 110,
+        "y": 117,
         "w": 12,
         "h": 8
       },
@@ -4892,7 +5100,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 118,
+        "y": 125,
         "w": 12,
         "h": 7
       },
@@ -4968,7 +5176,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 118,
+        "y": 125,
         "w": 12,
         "h": 7
       },
