@@ -5,7 +5,7 @@
 ## 1. 构建镜像
 
 ```sh
-docker build --build-arg ROCKSDB_VERSION="${ROCKSDB_VERSION:-v9.10.0}" -t aiops-rocksdb-bench:latest databases/rocksdb
+docker build --build-arg ROCKSDB_VERSION="${ROCKSDB_VERSION:-v11.14.0}" -t aiops-rocksdb-bench:latest databases/rocksdb
 ```
 
 ## 2. 运行示例与 `AiDb` 对照

@@ -1,6 +1,6 @@
 FROM ubuntu:24.04 AS builder
 
-ARG ROCKSDB_VERSION=v9.10.0
+ARG ROCKSDB_VERSION=v11.14.0
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
-RUN git clone --depth 1 --branch "${ROCKSDB_VERSION}" https://github.com/facebook/rocksdb.git
+RUN git clone --depth 1 --branch "${ROCKSDB_VERSION}" https://github.com/meta/rocksdb.git
 
 WORKDIR /src/rocksdb/build
 RUN cmake .. \
@@ -28,6 +28,7 @@ RUN cmake .. \
     -DWITH_ZLIB=ON \
     -DWITH_TESTS=OFF \
     -DWITH_TOOLS=ON \
+    -DROCKSDB_BUILD_SHARED=OFF \
     -DPORTABLE=1 \
     && cmake --build . --target db_bench -j"$(nproc)"
 
