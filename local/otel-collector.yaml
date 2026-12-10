@@ -1,0 +1,93 @@
+receivers:
+  host_metrics:
+    collection_interval: 5s
+    scrapers:
+      cpu: {}
+      memory: {}
+      disk: {}
+      filesystem:
+        exclude_fs_types:
+          fs_types:
+            - tmpfs
+            - overlay
+            - squashfs
+            - proc
+            - sysfs
+            - cgroup
+            - cgroup2
+            - devtmpfs
+            - devpts
+            - mqueue
+            - autofs
+            - nsfs
+            - tracefs
+            - debugfs
+            - ramfs
+            - fuse.lxcfs
+          match_type: strict
+        exclude_mount_points:
+          mount_points:
+            - ^/(dev|proc|sys|run|var/lib|oldroot)(/.*)?$
+          match_type: regexp
+      load: {}
+      network: {}
+      processes: {}
+
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: aikv
+          scrape_interval: 5s
+          docker_sd_configs:
+            - host: unix:///var/run/docker.sock
+              refresh_interval: 5s
+              filters:
+                - name: label
+                  values: ["aiops.metrics.enable=true"]
+          relabel_configs:
+            - source_labels: [__meta_docker_container_label_aiops_metrics_port]
+              target_label: __address__
+              replacement: "127.0.0.1:$$1"
+            - source_labels: [__meta_docker_container_name]
+              regex: "/(.*)"
+              target_label: container_name
+
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    collection_interval: 5s
+    metrics:
+      container.cpu.throttling_data.throttled_periods:
+        enabled: true
+      container.cpu.throttling_data.throttled_time:
+        enabled: true
+      container.memory.usage.limit:
+        enabled: true
+      container.memory.percent:
+        enabled: true
+
+processors:
+  memory_limiter:
+    check_interval: 2s
+    limit_mib: 256
+    spike_limit_mib: 64
+  resource:
+    attributes:
+      - key: host.name
+        value: "${env:HOST_NAME}"
+        action: upsert
+  batch:
+    send_batch_size: 1024
+    timeout: 5s
+
+exporters:
+  otlp_http/openobserve:
+    endpoint: "${env:OPENOBSERVE_ENDPOINT}"
+    headers:
+      Authorization: "${env:OPENOBSERVE_AUTH_HEADER}"
+
+service:
+  pipelines:
+    metrics:
+      receivers: [host_metrics, docker_stats, prometheus]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp_http/openobserve]

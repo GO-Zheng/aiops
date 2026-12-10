@@ -1,6 +1,6 @@
 # aiops
 
-`aiops` 存放 `AiDb` 与 `AiKv` 源码之外的通用运维工具链, 包含监控观测栈, 部署模板与通用运维脚本. 本仓库仅面向 Linux 部署环境 (宿主机采集 Agent 采用 `host` 网络模式), 不针对 macOS 做部署或性能测试适配.
+`aiops` 存放 `AiDb` 与 `AiKv` 源码之外的通用运维工具链, 包含监控观测栈, 部署模板与通用运维脚本. 主模板 (`monitoring/` 与 `databases/`) 面向 Linux 服务端部署; 本地 macOS / Linux Docker Desktop 单机开发与观测请使用 [local/](./local/README.md) (需启用 Docker Desktop `Enable host networking` 并使用 Named Volume).
 
 ## 安全红线
 
@@ -18,6 +18,7 @@ aiops/
 │   ├── aikv/                    # AiKv 单机与 N 节点集群模板 (见 databases/aikv/README.md)
 │   ├── kvrocks/                 # Kvrocks 单机与 6 节点集群对照模板 (见 databases/kvrocks/README.md)
 │   └── rocksdb/                 # RocksDB 官方 db_bench 构建与运行包装 (见 databases/rocksdb/README.md)
+├── local/                       # 本地单机开发与全栈监控套装 (arm64 + host 网络 + Named Volume, 见 local/README.md)
 └── monitoring/
     ├── grafana/                 # Grafana 独立可视化前端与 6-Row 仪表盘 (见 monitoring/grafana/README.md)
     └── openobserve/             # OpenObserve 服务端与 OTel HostMetrics 采集栈 (见 monitoring/openobserve/README.md)
@@ -50,3 +51,4 @@ docker compose --env-file .env -f monitoring/openobserve/compose.agent.yaml up -
 - **AiKv 单机 / 集群 (3 节点 & 6 节点)**: 见 [databases/aikv/README.md](./databases/aikv/README.md) (`docker compose -p aikv-1 -f databases/aikv/single/compose.yaml up -d` / `cluster-6/compose.yaml` / `cluster-3/compose.a.yaml`).
 - **Kvrocks 单机 / 6 节点集群**: 见 [databases/kvrocks/README.md](./databases/kvrocks/README.md) (`KVROCKS_IMAGE` 切换官方与定制镜像).
 - **RocksDB `db_bench`**: 见 [databases/rocksdb/README.md](./databases/rocksdb/README.md).
+- **本地单机开发与全栈观测**: 见 [local/README.md](./local/README.md).

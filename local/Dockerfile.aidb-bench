@@ -1,0 +1,25 @@
+# syntax=docker/dockerfile:1
+
+FROM rust:1.100-bookworm AS build
+WORKDIR /workspace/aidb
+ENV CARGO_INCREMENTAL=0
+
+COPY aidb/Cargo.toml aidb/Cargo.lock ./
+COPY aidb/src ./src
+COPY aidb/bench ./bench
+COPY aidb/.agents/tests/functional ./.agents/tests/functional
+COPY aidb/.agents/tests/resilience ./.agents/tests/resilience
+
+RUN --mount=type=cache,id=aidb-bench-cargo-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=aidb-bench-cargo-git,target=/usr/local/cargo/git \
+    --mount=type=cache,id=aidb-bench-target,target=/workspace/aidb/target \
+    cargo build --release --example db_bench \
+    && mkdir -p /out \
+    && cp /workspace/aidb/target/release/examples/db_bench /out/db_bench
+
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgflags2.2 liblz4-1 libsnappy1v5 libzstd1 python3 zlib1g \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /out/db_bench /usr/local/bin/db_bench
+ENTRYPOINT ["/usr/local/bin/db_bench"]

@@ -1,0 +1,12 @@
+**
+!.cargo/config.toml
+!aidb/Cargo.toml
+!aidb/Cargo.lock
+!aidb/src/**
+!aidb/bench/**
+!aidb/.agents/tests/functional/**
+!aidb/.agents/tests/resilience/**
+!aikv/Cargo.toml
+!aikv/Cargo.lock
+!aikv/build.rs
+!aikv/src/**

@@ -1,0 +1,4 @@
+**
+!reference/rocksdb/**
+reference/rocksdb/.git
+reference/rocksdb/build

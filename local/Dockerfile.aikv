@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+
+# 从工作区根目录构建本地联调镜像, 通过 .cargo/config.toml 自动映射同级 aidb/ 源码.
+FROM rust:1.100-bookworm AS build
+WORKDIR /workspace
+ENV CARGO_INCREMENTAL=0
+
+COPY .cargo/config.toml ./.cargo/config.toml
+COPY aidb ./aidb
+COPY aikv ./aikv
+
+WORKDIR /workspace/aikv
+RUN --mount=type=cache,id=aikv-local-cargo-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=aikv-local-cargo-git,target=/usr/local/cargo/git \
+    --mount=type=cache,id=aikv-local-target,target=/workspace/aikv/target \
+    cargo build --release \
+    && mkdir -p /out \
+    && cp /workspace/aikv/target/release/aikv /out/aikv
+
+FROM debian:bookworm-slim AS runtime
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin aikv \
+    && mkdir -p /var/lib/aikv \
+    && chown aikv:aikv /var/lib/aikv
+COPY --from=build /out/aikv /usr/local/bin/aikv
+COPY <<'EOF' /usr/local/bin/docker-entrypoint
+#!/bin/sh
+set -eu
+if [ "$(id -u)" -eq 0 ]; then
+    mkdir -p /var/lib/aikv
+    aikv_uid="$(id -u aikv)"
+    owner="$(stat -c %u /var/lib/aikv)"
+    if [ "$owner" != "$aikv_uid" ]; then
+        chown aikv:aikv /var/lib/aikv
+    fi
+    exec runuser -u aikv -- /usr/local/bin/aikv "$@"
+fi
+exec /usr/local/bin/aikv "$@"
+EOF
+RUN chmod 755 /usr/local/bin/docker-entrypoint /usr/local/bin/aikv
+ENV _RJEM_MALLOC_CONF="thp:never,narenas:4,dirty_decay_ms:500,muzzy_decay_ms:0,background_thread:true"
+EXPOSE 6379 16379
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint"]
+HEALTHCHECK --interval=5s --timeout=3s --start-period=15s --retries=12 \
+    CMD bash -c 'echo > /dev/tcp/127.0.0.1/6379'
