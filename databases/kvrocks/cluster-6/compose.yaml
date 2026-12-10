@@ -1,0 +1,93 @@
+name: kvrocks-cluster-6
+
+services:
+  kvrocks-node-1:
+    platform: ${SLOT_PLATFORM:-linux/amd64}
+    cpus: ${SLOT_CPUS:-2}
+    mem_limit: ${SLOT_MEM:-2g}
+    memswap_limit: ${SLOT_MEM:-2g}
+    network_mode: host
+    init: true
+    restart: "no"
+    stop_grace_period: 20s
+    container_name: kvrocks-c6-1
+    image: ${KVROCKS_IMAGE:-apache/kvrocks:2.17.0}
+    volumes:
+      - ${DATA_DIR:-/var/lib/aiops}/kvrocks-c6/node-1:/var/lib/kvrocks
+      - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
+    entrypoint: ["kvrocks", "-c", "/etc/kvrocks/kvrocks.conf", "--port", "6379", "--pidfile", "/var/run/kvrocks/kvrocks-1.pid"]
+  kvrocks-node-2:
+    platform: ${SLOT_PLATFORM:-linux/amd64}
+    cpus: ${SLOT_CPUS:-2}
+    mem_limit: ${SLOT_MEM:-2g}
+    memswap_limit: ${SLOT_MEM:-2g}
+    network_mode: host
+    init: true
+    restart: "no"
+    stop_grace_period: 20s
+    container_name: kvrocks-c6-2
+    image: ${KVROCKS_IMAGE:-apache/kvrocks:2.17.0}
+    volumes:
+      - ${DATA_DIR:-/var/lib/aiops}/kvrocks-c6/node-2:/var/lib/kvrocks
+      - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
+    entrypoint: ["kvrocks", "-c", "/etc/kvrocks/kvrocks.conf", "--port", "6380", "--pidfile", "/var/run/kvrocks/kvrocks-2.pid"]
+  kvrocks-node-3:
+    platform: ${SLOT_PLATFORM:-linux/amd64}
+    cpus: ${SLOT_CPUS:-2}
+    mem_limit: ${SLOT_MEM:-2g}
+    memswap_limit: ${SLOT_MEM:-2g}
+    network_mode: host
+    init: true
+    restart: "no"
+    stop_grace_period: 20s
+    container_name: kvrocks-c6-3
+    image: ${KVROCKS_IMAGE:-apache/kvrocks:2.17.0}
+    volumes:
+      - ${DATA_DIR:-/var/lib/aiops}/kvrocks-c6/node-3:/var/lib/kvrocks
+      - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
+    entrypoint: ["kvrocks", "-c", "/etc/kvrocks/kvrocks.conf", "--port", "6381", "--pidfile", "/var/run/kvrocks/kvrocks-3.pid"]
+  kvrocks-node-4:
+    platform: ${SLOT_PLATFORM:-linux/amd64}
+    cpus: ${SLOT_CPUS:-2}
+    mem_limit: ${SLOT_MEM:-2g}
+    memswap_limit: ${SLOT_MEM:-2g}
+    network_mode: host
+    init: true
+    restart: "no"
+    stop_grace_period: 20s
+    container_name: kvrocks-c6-4
+    image: ${KVROCKS_IMAGE:-apache/kvrocks:2.17.0}
+    volumes:
+      - ${DATA_DIR:-/var/lib/aiops}/kvrocks-c6/node-4:/var/lib/kvrocks
+      - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
+    entrypoint: ["kvrocks", "-c", "/etc/kvrocks/kvrocks.conf", "--port", "6382", "--pidfile", "/var/run/kvrocks/kvrocks-4.pid"]
+  kvrocks-node-5:
+    platform: ${SLOT_PLATFORM:-linux/amd64}
+    cpus: ${SLOT_CPUS:-2}
+    mem_limit: ${SLOT_MEM:-2g}
+    memswap_limit: ${SLOT_MEM:-2g}
+    network_mode: host
+    init: true
+    restart: "no"
+    stop_grace_period: 20s
+    container_name: kvrocks-c6-5
+    image: ${KVROCKS_IMAGE:-apache/kvrocks:2.17.0}
+    volumes:
+      - ${DATA_DIR:-/var/lib/aiops}/kvrocks-c6/node-5:/var/lib/kvrocks
+      - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
+    entrypoint: ["kvrocks", "-c", "/etc/kvrocks/kvrocks.conf", "--port", "6383", "--pidfile", "/var/run/kvrocks/kvrocks-5.pid"]
+  kvrocks-node-6:
+    platform: ${SLOT_PLATFORM:-linux/amd64}
+    cpus: ${SLOT_CPUS:-2}
+    mem_limit: ${SLOT_MEM:-2g}
+    memswap_limit: ${SLOT_MEM:-2g}
+    network_mode: host
+    init: true
+    restart: "no"
+    stop_grace_period: 20s
+    container_name: kvrocks-c6-6
+    image: ${KVROCKS_IMAGE:-apache/kvrocks:2.17.0}
+    volumes:
+      - ${DATA_DIR:-/var/lib/aiops}/kvrocks-c6/node-6:/var/lib/kvrocks
+      - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
+    entrypoint: ["kvrocks", "-c", "/etc/kvrocks/kvrocks.conf", "--port", "6384", "--pidfile", "/var/run/kvrocks/kvrocks-6.pid"]

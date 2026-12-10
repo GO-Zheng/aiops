@@ -1,0 +1,30 @@
+# 支持同机单开或双开: 通过 `docker compose -p kvrocks-1` / `INSTANCE=2 PORT=6380 docker compose -p kvrocks-2` 隔离
+services:
+  kvrocks:
+    platform: ${SLOT_PLATFORM:-linux/amd64}
+    cpus: ${SLOT_CPUS:-2}
+    mem_limit: ${SLOT_MEM:-2g}
+    memswap_limit: ${SLOT_MEM:-2g}
+    network_mode: host
+    init: true
+    restart: "no"
+    stop_grace_period: 20s
+    container_name: kvrocks-${INSTANCE:-1}
+    image: ${KVROCKS_IMAGE:-apache/kvrocks:2.17.0}
+    volumes:
+      - ${DATA_DIR:-/var/lib/aiops}/kvrocks-single-${INSTANCE:-1}:/var/lib/kvrocks
+      - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
+    entrypoint:
+      - kvrocks
+      - -c
+      - /etc/kvrocks/kvrocks.conf
+      - --port
+      - "${PORT:-6379}"
+      - --pidfile
+      - /var/run/kvrocks/kvrocks.pid
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p ${PORT:-6379} PING | grep -E '(PONG|NOAUTH)'"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 12
