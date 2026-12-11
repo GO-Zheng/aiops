@@ -11,7 +11,14 @@ if [[ ! -d "${BENCH_DIR}" ]]; then
   exit 1
 fi
 
-PLATFORM="${LOCAL_PLATFORM:-linux/arm64}"
+detect_platform() {
+  case "$(uname -m)" in
+    x86_64|amd64) echo "linux/amd64" ;;
+    arm64|aarch64) echo "linux/arm64" ;;
+    *) echo "linux/amd64" ;;
+  esac
+}
+PLATFORM="${LOCAL_PLATFORM:-$(detect_platform)}"
 AIDB_IMAGE="${LOCAL_AIDB_BENCH_IMAGE:-aiops-aidb-bench:local}"
 ROCKSDB_IMAGE="${LOCAL_ROCKSDB_BENCH_IMAGE:-aiops-rocksdb-bench:v11.14.0}"
 
