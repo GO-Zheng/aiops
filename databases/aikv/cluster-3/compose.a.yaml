@@ -12,6 +12,8 @@ services:
     stop_grace_period: 20s
     container_name: aikv-c3a-1
     image: ${AIKV_IMAGE:-aikv:dev}
+    environment:
+      RUST_LOG: "info,openraft=warn"
     volumes:
       - ${DATA_DIR:-/var/lib/aiops}/aikv-c3a/node-1:/var/lib/aikv
       - ./a-node-1.toml:/etc/aikv/aikv.toml:ro
@@ -30,6 +32,8 @@ services:
     stop_grace_period: 20s
     container_name: aikv-c3a-2
     image: ${AIKV_IMAGE:-aikv:dev}
+    environment:
+      RUST_LOG: "info,openraft=warn"
     volumes:
       - ${DATA_DIR:-/var/lib/aiops}/aikv-c3a/node-2:/var/lib/aikv
       - ./a-node-2.toml:/etc/aikv/aikv.toml:ro
@@ -48,6 +52,8 @@ services:
     stop_grace_period: 20s
     container_name: aikv-c3a-3
     image: ${AIKV_IMAGE:-aikv:dev}
+    environment:
+      RUST_LOG: "info,openraft=warn"
     volumes:
       - ${DATA_DIR:-/var/lib/aiops}/aikv-c3a/node-3:/var/lib/aikv
       - ./a-node-3.toml:/etc/aikv/aikv.toml:ro
