@@ -28,23 +28,21 @@ log_err()  { echo -e "    ${RED}[ERR]${NC} $*" >&2; exit 1; }
 # ==============================================================================
 # 2. 可调配置与命令行参数解析
 # ==============================================================================
-# 默认监控中心机 SSH 地址
-TARGET="root@192.168.1.112"
-# 是否在同步后自动启动服务端并导入仪表盘 (0=仅指引, 1=自动启动)
-AUTO_RUN=0
-
-# 目标节点配置目录与本机 aiops 仓库目录
-REMOTE_DIR="/opt/aiops"
 LOCAL_AIOPS_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+if [[ -f "${LOCAL_AIOPS_DIR}/.env" ]]; then
+  set -a; source "${LOCAL_AIOPS_DIR}/.env"; set +a
+fi
 
-# OpenObserve 服务端配置 (首次生成远端 .env 时写入, 已有 .env 不覆盖)
-DATA_DIR="/var/lib/aiops"
-OPENOBSERVE_PORT="5080"
-ZO_ROOT_USER_EMAIL="admin@example.invalid"
-ZO_ROOT_USER_PASSWORD="ReplaceMeStrongPass#1"
-IMAGE="public.ecr.aws/zinclabs/openobserve:v1.2.0"
+TARGET="${MONITOR_HOST:-}"
+AUTO_RUN=0
+REMOTE_DIR="/opt/aiops"
 
-# 打印命令行帮助
+DATA_DIR="${DATA_DIR:-/var/lib/aiops}"
+OPENOBSERVE_PORT="${OPENOBSERVE_PORT:-5080}"
+ZO_ROOT_USER_EMAIL="${ZO_ROOT_USER_EMAIL:-admin@example.invalid}"
+ZO_ROOT_USER_PASSWORD="${ZO_ROOT_USER_PASSWORD:-ReplaceMeStrongPass#1}"
+IMAGE="${OPENOBSERVE_IMAGE:-public.ecr.aws/zinclabs/openobserve:v1.2.0}"
+
 usage() {
   cat <<EOF
 ${BOLD}用法:${NC} $(basename "$0") [选项] [user@host]
@@ -54,9 +52,9 @@ ${BOLD}选项:${NC}
   ${CYAN}-h, --help${NC}   显示本帮助信息并退出
 
 ${BOLD}示例:${NC}
-  $(basename "$0")                      # 同步服务端镜像与文件到 ${TARGET}, 输出手动指引
+  $(basename "$0")                      # 使用 .env 中 MONITOR_HOST 同步
   $(basename "$0") -r                   # 同步并自动拉起 OpenObserve Server + 导入仪表盘
-  $(basename "$0") -r root@192.168.1.113
+  $(basename "$0") -r user@host
 EOF
 }
 
@@ -73,6 +71,8 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+[[ -z "${TARGET}" ]] && log_err "未指定监控中心节点: 请在 .env 设置 MONITOR_HOST 或传入 user@host"
 
 echo -e "${BOLD}目标中心机:${NC} ${CYAN}${TARGET}${NC}  |  ${BOLD}远端目录:${NC} ${REMOTE_DIR}  |  ${BOLD}自动启动:${NC} $([[ ${AUTO_RUN} -eq 1 ]] && echo "${GREEN}是${NC}" || echo "${YELLOW}否 (仅指引)${NC}")"
 

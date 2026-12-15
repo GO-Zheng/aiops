@@ -19,13 +19,17 @@ log_ok()   { echo -e "    ${GREEN}[OK]${NC} $*"; }
 log_skip() { echo -e "    ${YELLOW}[SKIP]${NC} $*"; }
 log_err()  { echo -e "    ${RED}[ERR]${NC} $*" >&2; exit 1; }
 
-TARGET="root@192.168.1.112"
+LOCAL_AIOPS_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+if [[ -f "${LOCAL_AIOPS_DIR}/.env" ]]; then
+  set -a; source "${LOCAL_AIOPS_DIR}/.env"; set +a
+fi
+
+TARGET="${MONITOR_HOST:-}"
 AUTO_RUN=0
 REMOTE_DIR="/opt/aiops"
-LOCAL_AIOPS_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-DATA_DIR="/var/lib/aiops"
-GRAFANA_PORT="3000"
-IMAGE="grafana/grafana:13.2.1"
+DATA_DIR="${DATA_DIR:-/var/lib/aiops}"
+GRAFANA_PORT="${GRAFANA_PORT:-3000}"
+IMAGE="${GRAFANA_IMAGE:-grafana/grafana:13.2.1}"
 
 usage() {
   cat <<EOF
@@ -36,9 +40,9 @@ ${BOLD}选项:${NC}
   ${CYAN}-h, --help${NC}   显示本帮助信息并退出
 
 ${BOLD}示例:${NC}
-  $(basename "$0")                      # 仅同步镜像与配置到 ${TARGET}
+  $(basename "$0")                      # 使用 .env 中 MONITOR_HOST 同步
   $(basename "$0") -r                   # 同步并自动拉起 Grafana
-  $(basename "$0") -r root@192.168.1.113
+  $(basename "$0") -r user@host
 EOF
 }
 
@@ -54,6 +58,8 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+[[ -z "${TARGET}" ]] && log_err "未指定监控中心节点: 请在 .env 设置 MONITOR_HOST 或传入 user@host"
 
 echo -e "${BOLD}目标中心机:${NC} ${CYAN}${TARGET}${NC}  |  ${BOLD}远端目录:${NC} ${REMOTE_DIR}  |  ${BOLD}自动启动:${NC} $([[ ${AUTO_RUN} -eq 1 ]] && echo "${GREEN}是${NC}" || echo "${YELLOW}否 (仅指引)${NC}")"
 

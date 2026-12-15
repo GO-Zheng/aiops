@@ -16,6 +16,12 @@ services:
       - ${DATA_DIR:-/var/lib/aiops}/kvrocks-c6/node-1:/var/lib/kvrocks
       - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
     entrypoint: ["kvrocks", "-c", "/etc/kvrocks/kvrocks.conf", "--port", "6379", "--pidfile", "/var/run/kvrocks/kvrocks-1.pid"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 6379 PING | grep -E '(PONG|NOAUTH)'"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 12
   kvrocks-node-2:
     platform: ${SLOT_PLATFORM:-linux/amd64}
     cpus: ${SLOT_CPUS:-2}
@@ -31,6 +37,12 @@ services:
       - ${DATA_DIR:-/var/lib/aiops}/kvrocks-c6/node-2:/var/lib/kvrocks
       - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
     entrypoint: ["kvrocks", "-c", "/etc/kvrocks/kvrocks.conf", "--port", "6380", "--pidfile", "/var/run/kvrocks/kvrocks-2.pid"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 6380 PING | grep -E '(PONG|NOAUTH)'"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 12
   kvrocks-node-3:
     platform: ${SLOT_PLATFORM:-linux/amd64}
     cpus: ${SLOT_CPUS:-2}
@@ -46,6 +58,12 @@ services:
       - ${DATA_DIR:-/var/lib/aiops}/kvrocks-c6/node-3:/var/lib/kvrocks
       - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
     entrypoint: ["kvrocks", "-c", "/etc/kvrocks/kvrocks.conf", "--port", "6381", "--pidfile", "/var/run/kvrocks/kvrocks-3.pid"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 6381 PING | grep -E '(PONG|NOAUTH)'"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 12
   kvrocks-node-4:
     platform: ${SLOT_PLATFORM:-linux/amd64}
     cpus: ${SLOT_CPUS:-2}
@@ -61,6 +79,12 @@ services:
       - ${DATA_DIR:-/var/lib/aiops}/kvrocks-c6/node-4:/var/lib/kvrocks
       - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
     entrypoint: ["kvrocks", "-c", "/etc/kvrocks/kvrocks.conf", "--port", "6382", "--pidfile", "/var/run/kvrocks/kvrocks-4.pid"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 6382 PING | grep -E '(PONG|NOAUTH)'"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 12
   kvrocks-node-5:
     platform: ${SLOT_PLATFORM:-linux/amd64}
     cpus: ${SLOT_CPUS:-2}
@@ -76,6 +100,12 @@ services:
       - ${DATA_DIR:-/var/lib/aiops}/kvrocks-c6/node-5:/var/lib/kvrocks
       - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
     entrypoint: ["kvrocks", "-c", "/etc/kvrocks/kvrocks.conf", "--port", "6383", "--pidfile", "/var/run/kvrocks/kvrocks-5.pid"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 6383 PING | grep -E '(PONG|NOAUTH)'"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 12
   kvrocks-node-6:
     platform: ${SLOT_PLATFORM:-linux/amd64}
     cpus: ${SLOT_CPUS:-2}
@@ -91,3 +121,9 @@ services:
       - ${DATA_DIR:-/var/lib/aiops}/kvrocks-c6/node-6:/var/lib/kvrocks
       - ./kvrocks.conf:/etc/kvrocks/kvrocks.conf:ro
     entrypoint: ["kvrocks", "-c", "/etc/kvrocks/kvrocks.conf", "--port", "6384", "--pidfile", "/var/run/kvrocks/kvrocks-6.pid"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 6384 PING | grep -E '(PONG|NOAUTH)'"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 12

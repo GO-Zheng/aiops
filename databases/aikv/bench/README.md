@@ -1,58 +1,54 @@
-# AiKv 单机与集群 v3 压测
+# 单机与集群 v3.1 固定基准 (`v3.1-fixed`)
 
-本目录用同一套 v3 阶段测量已部署的 AiKv. 阶段, 连接数, pipeline, keyspace, 载荷和预热方式与单机 v3 黑盒压测一致. 脚本在负载机上执行, 依赖 `python3` 与 `redis-benchmark`.
+本目录用同一套 24 阶段业务加权压测测量已部署的单机或集群实例 (`AiKv`, `Kvrocks 2.17.0`, 定制 `Kvrocks 3.0.6`). 脚本在负载机上执行, 仅依赖 `python3` 与 `redis-benchmark`.
 
 它只连接已经启动的实例. 它不构建镜像, 不启停容器, 也不清空 `/var/lib/aiops`.
 
-测量开始前会扫描会累积的键, 发现后删除, 再确认这些键已经不存在. 范围是 `v3:list:*`, `v2:zadd:*`, `v2:hot:h`, 以及 EVALSHA heavy 使用的 `{v3h:*` 键. 集群按各分片的 hash tag 清理对应键. 这样 `LPUSH`, `ZADD`, 热键 `HSET` 和 heavy `EVALSHA` 每次都从空结构开始.
+```text
+databases/aikv/bench/
+├── v3.py         # 主控与 24 阶段调度 (含槽区间分流, 真单槽热点, warmup 后清理)
+├── v3_seed.py    # RESP2 客户端, 确定性 keyspace 预灌与清理 (免全库 SCAN 冲刷 BlockCache)
+├── v3_record.py  # 环境采集, P999 解析, cgroup v2 / proc 资源采样与多库对比报告
+└── README.md
+```
 
-## 测什么
+## 固定口径说明
 
-- 单机: 打一个入口端口. 键名不带集群 hash tag.
-- 集群: 使用同一套阶段. 仅加 `redis-benchmark --cluster` 不够, 因为自定义命令需要稳定的 `{tag}`, 而且按请求挑选 tag 时, 短写不会填上随后要读的键.
-- 集群模式会读取 `CLUSTER SLOTS`, 给每个当前槽位属主分配一个 hash tag, 并把单机的总连接数拆到这些属主上. 每个分片连到该 tag 当前所属端口.
-- 集群预灌按属主数量缩放为 `1/N`, 总数据量与单机对齐.
-- 集群 QPS 等于总请求数除以最慢分片的耗时. P50 按请求数加权, P99 取最差分片.
-
-稳态阶段先跑一轮 pilot, 再按测得的 QPS 预热, 然后按预热 QPS 决定正式请求数, 目标大约 10 秒. 破坏性阶段先预热, 再重新灌数, 然后按固定请求数测量.
+- **单机**: 直连入口端口 (`6379`), 键名不带集群 `HashTag`.
+- **集群槽区间分流**: 读取 `CLUSTER SLOTS` 返回的全部 `(start, end, owner_port)` 区间, 为每个槽区间分配 1 个 `HashTag` (例如 `AiKv` 6 节点覆盖全部 16 个 `DataGroup`, `Kvrocks` 3M3S 覆盖全部 3 个主节点槽段), 总连接数与总 keyspace 按 `split_counts` 严格守恒拆到各区间.
+- **真单槽热点**: `hset_hot_p16` 与 `atom_exec_p1` 标注 `hotspot=True`, 集群模式下集中打向单个 `Slot`, 保持与单机一致的热点语义.
+- **非 `AiKv` 引擎兼容**: `atom_exec_p1` (`group=aikv-only`) 在非 `AiKv` 引擎上自动标记 `SKIP` 且不置失败退出码.
+- **确定性清理**: `evalsha_heavy_p1`, `zadd_mk_p1`, `hset_hot_p16`, `lpush_p1` 在运行前及 `warm` 结束后均按有界 keyspace 精确构造键名 `DEL` 清理, 避免全库 `SCAN` 冲刷 `BlockCache`, 也避免预热残余数据污染正式采样窗口.
+- **P999 与资源采集**: 解析 `redis-benchmark --precision 2` 全量分位中的 `P999` 与 `Max`, 并通过本地 cgroup v2 与 `/proc/stat` 记录每阶段的 `db_cpu_pct_sum`, `load_cpu_pct` (`>= 85%` 触发饱和告警), `db_mem_peak_mb_sum`, `db_mem_anon_mb_sum` 及 `started_at`/`ended_at`.
 
 ## 运行
 
-把本目录拷到负载机后执行, 目录里需要同时有 `v3.py` 和 `v3_record.py`. `--host` 填部署机上负载机可以访问的地址. 单机和集群如果都使用 `6379`, 需要分开部署后再分别测量.
+把本目录同步到负载机后执行, 目录里需同时包含 `v3.py`, `v3_seed.py` 和 `v3_record.py`:
 
 ```sh
 python3 databases/aikv/bench/v3.py self-check
 
 python3 databases/aikv/bench/v3.py run standalone \
-  --host <部署机地址> --port 6379 \
-  --image aikv:dev --image-digest <镜像digest> --cpus 2 --memory 2g \
-  --out /tmp/aikv-v3-standalone.json
+  --host 127.0.0.1 --port 6379 --engine aikv \
+  --image aikv:dev --image-digest <digest> --cpus 2 --memory 2g \
+  --containers aikv-1 --db-cpuset 0-1 --load-cpuset 12-15 \
+  --out /var/lib/aiops/bench-results/aikv-standalone.json
 
 python3 databases/aikv/bench/v3.py run cluster \
-  --host <部署机地址> --port 6379 \
-  --image aikv:dev --image-digest <镜像digest> --cpus 2 --memory 2g \
-  --out /tmp/aikv-v3-cluster.json
+  --host 127.0.0.1 --port 6379 --engine aikv \
+  --image aikv:dev --image-digest <digest> --cpus 2 --memory 2g \
+  --containers aikv-c6-1,aikv-c6-2,aikv-c6-3,aikv-c6-4,aikv-c6-5,aikv-c6-6 \
+  --db-cpuset 0-11 --load-cpuset 12-15 \
+  --out /var/lib/aiops/bench-results/aikv-cluster.json
 
 python3 databases/aikv/bench/v3.py compare \
-  /tmp/aikv-v3-standalone.json /tmp/aikv-v3-cluster.json \
-  --out /tmp/aikv-v3-compare.md
+  /var/lib/aiops/bench-results/kvrocks-2.17.0-cluster.json \
+  /var/lib/aiops/bench-results/kvrocks-3.0.6-cluster.json \
+  /var/lib/aiops/bench-results/aikv-cluster.json \
+  --out /var/lib/aiops/bench-results/compare-cluster.md
 ```
 
-只跑部分阶段时加上 `--stages set_1k_p1,get_1k_p1`. 数据已经按同一套键灌好时, 可以加 `--skip-seed`. 跳过预灌后, 读阶段要求对应键已经存在.
-
-任一阶段失败会写入 JSON 的 `error` 字段, 其余阶段继续. 有失败时进程退出码为 `1`.
-
-## 结果怎么读
-
-单机默认 `storage.sync_wal=false`, 写入返回时数据可以还在页缓存里. 集群写入要等 `RaftLogDB` 在多数派上刷盘. 两边的默认持久化语义不同, 对比时要一起看.
-
-同一镜像, 同一配额, 同一套阶段下, 集群读通常可以高于单机, 因为请求分到多个属主. 集群写会低于单机默认配置, 主要成本在多数派日志刷盘, 以及 pipeline 和热键上的排队.
-
-P0 加权几何均值只统计 `group=p0` 且权重大于 0 的阶段, 计算集群 QPS 相对单机 QPS 的加权几何平均. 任一这类阶段缺失, 失败, 或 QPS 不大于 0 时, 不计算该均值, `compare` 退出码为 `1`.
-
-结果 JSON 记录 `redis-benchmark` 版本, Python 版本, 负载机, 服务端 `aikv_version` / `aidb_version` / `aikv_git_sha1`, 以及调用方传入的镜像, digest, CPU 和内存. 同时记录清理前发现的累积键数量. 两侧 `redis-benchmark` 版本不同, 或缺少环境记录, 或没有完成清理时, `compare` 不计算几何均值并返回 `1`.
-
-## 阶段
+## 阶段清单 (24 阶段, P0 权重合计 73.53%)
 
 | key | 场景 | 连接数 | pipeline | 类型 |
 | :--- | :--- | ---: | ---: | :--- |
@@ -73,12 +69,10 @@ P0 加权几何均值只统计 `group=p0` 且权重大于 0 的阶段, 计算集
 | `set_1k_p16` | SET 1KB | 64 | 16 | 稳态写 |
 | `blob15m_getrange_p1` | 1.5MiB GETRANGE | 32 | 1 | 稳态读 |
 | `blob15m_setrange_p1` | 1.5MiB SETRANGE | 16 | 1 | 稳态写 |
-| `hset_hot_p16` | HSET hot-key | 64 | 16 | 稳态写 |
+| `hset_hot_p16` | HSET hot-key (单槽热点) | 64 | 16 | 稳态写 |
 | `json_set_p1` | JSON.SET | 128 | 1 | 稳态写 |
 | `json_get_p1` | JSON.GET 投影 | 128 | 1 | 稳态读 |
 | `setbit_p1` | SETBIT 4K | 128 | 1 | 稳态写 |
-| `zscore_p1` | ZSCORE | 128 | 1 | 稳态读 |
+| `zscore_p1` | ZSCORE (`m000000000500`) | 128 | 1 | 稳态读 |
 | `lpush_p1` | LPUSH | 128 | 1 | 稳态写 |
-| `atom_exec_p1` | ATOM.EXEC JSON.NUMINCRBY x2 | 128 | 1 | 稳态写 |
-
-部署步骤见 [../README.md](../README.md).
+| `atom_exec_p1` | ATOM.EXEC JSON.NUMINCRBY x2 (单槽热点, aikv-only) | 128 | 1 | 稳态写 |

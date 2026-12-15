@@ -29,6 +29,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && cargo build --release
 
 FROM debian:bookworm-slim AS runtime
+ARG AIKV_GIT_SHA1=00000000
+ARG AIDB_GIT_SHA1=00000000
+LABEL org.wiqun.aikv.rev="${AIKV_GIT_SHA1}" org.wiqun.aidb.rev="${AIDB_GIT_SHA1}"
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin aikv \
     && mkdir -p /var/lib/aikv \
     && chown aikv:aikv /var/lib/aikv

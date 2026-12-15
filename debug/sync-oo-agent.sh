@@ -28,40 +28,37 @@ log_err()  { echo -e "    ${RED}[ERR]${NC} $*" >&2; exit 1; }
 # ==============================================================================
 # 2. 可调配置 (含监控中心 Server 信息) 与参数解析
 # ==============================================================================
-# 默认被采集节点 SSH 地址 (可通过位置参数覆盖)
-TARGET="root@192.168.1.116"
-# 是否在同步后自动启动 Agent (0=仅指引, 1=自动启动)
+LOCAL_AIOPS_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+if [[ -f "${LOCAL_AIOPS_DIR}/.env" ]]; then
+  set -a; source "${LOCAL_AIOPS_DIR}/.env"; set +a
+fi
+
+TARGET="${BENCH_HOST:-}"
 AUTO_RUN=0
 
-# 监控中心 (OpenObserve Server) 地址与端口 (可通过 -s 覆盖)
-SERVER_IP="192.168.1.112"
-SERVER_PORT="5080"
+SERVER_IP="${MONITOR_HOST#*@}"
+SERVER_PORT="${OPENOBSERVE_PORT:-5080}"
 
-# 监控中心鉴权账号密码 (必须与 OpenObserve Server 一致, 用于本机计算 AUTH Header)
-ZO_ROOT_USER_EMAIL="admin@example.invalid"
-ZO_ROOT_USER_PASSWORD="ReplaceMeStrongPass#1"
+ZO_ROOT_USER_EMAIL="${ZO_ROOT_USER_EMAIL:-admin@example.invalid}"
+ZO_ROOT_USER_PASSWORD="${ZO_ROOT_USER_PASSWORD:-ReplaceMeStrongPass#1}"
 
-# 目标节点配置目录与本机 aiops 仓库目录
 REMOTE_DIR="/opt/aiops"
-LOCAL_AIOPS_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-# 采集节点标识 (留空时自动读取目标节点 hostname)
 HOST_NAME=""
-IMAGE="otel/opentelemetry-collector-contrib:0.166.0"
+IMAGE="${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector-contrib:0.166.0}"
 
-# 打印命令行帮助
 usage() {
   cat <<EOF
 ${BOLD}用法:${NC} $(basename "$0") [选项] [user@host]
 
 ${BOLD}选项:${NC}
   ${CYAN}-r, --run${NC}           同步并配置 .env 后, 自动在目标节点启动 OTel Agent
-  ${CYAN}-s, --server <ip>${NC}   指定监控中心 OpenObserve Server IP (默认 ${SERVER_IP})
+  ${CYAN}-s, --server <ip>${NC}   指定监控中心 OpenObserve Server IP
   ${CYAN}-h, --help${NC}          显示本帮助信息并退出
 
 ${BOLD}示例:${NC}
-  $(basename "$0")                      # 同步 Agent 镜像与配置到 ${TARGET}, 输出手动指引
-  $(basename "$0") -r                   # 同步并在 ${TARGET} 自动拉起 Agent 上报到 ${SERVER_IP}
-  $(basename "$0") -r root@192.168.1.115
+  $(basename "$0")                      # 使用 .env 中 BENCH_HOST / MONITOR_HOST 同步
+  $(basename "$0") -r                   # 同步并在目标节点自动拉起 Agent
+  $(basename "$0") -r -s <ip> user@host
 EOF
 }
 
@@ -83,6 +80,9 @@ while [[ $# -gt 0 ]]; do
       TARGET="$1"; TARGET_SET=1; shift ;;
   esac
 done
+
+[[ -z "${TARGET}" ]] && log_err "未指定采集节点: 请在 .env 设置 BENCH_HOST 或传入 user@host"
+[[ -z "${SERVER_IP}" ]] && log_err "未指定监控中心 IP: 请在 .env 设置 MONITOR_HOST 或传入 -s <ip>"
 
 OPENOBSERVE_ENDPOINT="http://${SERVER_IP}:${SERVER_PORT}/api/default"
 echo -e "${BOLD}采集节点:${NC} ${CYAN}${TARGET}${NC}  |  ${BOLD}上报中心:${NC} ${CYAN}${OPENOBSERVE_ENDPOINT}${NC}  |  ${BOLD}自动启动:${NC} $([[ ${AUTO_RUN} -eq 1 ]] && echo "${GREEN}是${NC}" || echo "${YELLOW}否 (仅指引)${NC}")"
