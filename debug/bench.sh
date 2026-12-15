@@ -114,13 +114,22 @@ start_and_verify_containers() {
 
   ssh -o BatchMode=yes "${BENCH_HOST}" "cd '${REMOTE_DIR}' && ${env_line} SLOT_CPUS='${SLOT_CPUS}' SLOT_MEM='${SLOT_MEM}' DATA_DIR='${DATA_DIR}' docker compose -p '${project}' -f '${compose_file}' -f /tmp/aiops-cpuset-override.yaml up -d"
 
+  local expected_quota
+  expected_quota="$(python3 -c '
+import sys
+cpus = int(float(sys.argv[1]) * 1_000_000_000)
+raw = sys.argv[2].strip().lower()
+mul = {"k": 1024, "m": 1024**2, "g": 1024**3}.get(raw[-1:], 1)
+mem = int(float(raw[:-1] if mul > 1 else raw) * mul)
+print(f"{cpus}|{mem}|{mem}")
+' "${SLOT_CPUS}" "${SLOT_MEM}")"
   IFS=',' read -r -a cpus_arr <<< "${CLUSTER_CPUSETS}"
   for idx in "${!CONTAINERS[@]}"; do
     local cname="${CONTAINERS[$idx]}"
     expected_cpuset="$([[ "${mode}" == "standalone" ]] && echo "${SINGLE_CPUSET}" || echo "${cpus_arr[$idx]}")"
     local actual
     actual="$(ssh -o BatchMode=yes "${BENCH_HOST}" "docker inspect -f '{{.HostConfig.NanoCpus}}|{{.HostConfig.Memory}}|{{.HostConfig.MemorySwap}}|{{.HostConfig.CpusetCpus}}' '${cname}'")"
-    [[ "${actual}" == "2000000000|2147483648|2147483648|${expected_cpuset}" ]] || die "容器 ${cname} 配额未对齐: ${actual} (期望 2000000000|2147483648|2147483648|${expected_cpuset})"
+    [[ "${actual}" == "${expected_quota}|${expected_cpuset}" ]] || die "容器 ${cname} 配额未对齐: ${actual} (期望 ${expected_quota}|${expected_cpuset})"
   done
   log "物理配额与 cpuset 核对齐校验通过 (${#CONTAINERS[@]} 容器)"
 }

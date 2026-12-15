@@ -14,8 +14,9 @@
 aiops/
 ├── .gitignore                   # 忽略本地 .env 凭据文件
 ├── .env.example                 # 通用环境变量占位模板
+├── debug/                       # 本地联调构建 (build.sh), 远端同步 (sync-*.sh) 与 v3.1-fixed 对齐基准编排 (bench.sh)
 ├── databases/
-│   ├── aikv/                    # AiKv 单机与 N 节点集群模板, 以及 v3 压测 (见 databases/aikv/README.md)
+│   ├── aikv/                    # AiKv 单机与 N 节点集群模板, 以及 v3.1-fixed 压测 (见 databases/aikv/README.md)
 │   ├── kvrocks/                 # Kvrocks 单机与 6 节点集群对照模板 (见 databases/kvrocks/README.md)
 │   └── rocksdb/                 # RocksDB 官方 db_bench 构建与运行包装 (见 databases/rocksdb/README.md)
 ├── local/                       # 本地单机开发与全栈监控套装 (arm64 + host 网络 + Named Volume, 见 local/README.md)
@@ -48,7 +49,7 @@ docker compose --env-file .env -f monitoring/openobserve/compose.agent.yaml up -
 
 ## 快速开始 (数据库部署)
 
-- **AiKv 单机 / 集群 (3 节点 & 6 节点)**: 见 [databases/aikv/README.md](./databases/aikv/README.md) (`docker compose -p aikv-1 -f databases/aikv/single/compose.yaml up -d` / `cluster-6/compose.yaml` / `cluster-3/compose.a.yaml`). 单机与集群的 v3 压测见 [databases/aikv/bench/README.md](./databases/aikv/bench/README.md).
+- **AiKv 单机 / 集群 (3 节点 & 6 节点)**: 见 [databases/aikv/README.md](./databases/aikv/README.md) (`docker compose -p aikv-1 -f databases/aikv/single/compose.yaml up -d` / `cluster-6/compose.yaml` / `cluster-3/compose.a.yaml`). 单机与集群的 `v3.1-fixed` 固定基准见 [databases/aikv/bench/README.md](./databases/aikv/bench/README.md).
 - **Kvrocks 单机 / 6 节点集群**: 见 [databases/kvrocks/README.md](./databases/kvrocks/README.md) (`KVROCKS_IMAGE` 切换官方与定制镜像).
 - **RocksDB `db_bench`**: 见 [databases/rocksdb/README.md](./databases/rocksdb/README.md).
 - **本地单机开发与全栈观测**: 见 [local/README.md](./local/README.md).
